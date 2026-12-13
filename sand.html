@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Draw in the Sand — Caviar Studios</title>
+  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #fcfaf2;
+      --ink: #1e293b;
+      --highlighter: #fef08a;
+      --sticky: #fef9c3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Patrick Hand', cursive, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      background: #fffef9;
+      border-bottom: 2.5px solid var(--ink);
+      z-index: 20;
+    }
+
+    .back {
+      color: var(--ink);
+      text-decoration: none;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 6px 13px;
+      border: 2px solid var(--ink);
+      border-radius: 12px 4px 10px 6px;
+      background: var(--sticky);
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .btn-sketch {
+      background: #ffffff;
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      padding: 5px 11px;
+      border-radius: 10px 16px 12px 14px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.8rem;
+      cursor: pointer;
+      box-shadow: 2.5px 2.5px 0px var(--ink);
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .btn-sketch:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0px var(--ink); }
+    .btn-sketch.active { background: var(--highlighter); }
+    .btn-sketch.wave-btn { background: #bae6fd; }
+
+    #beach-canvas {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="index.html" class="back">← Notebook</a>
+    <div class="toolbar">
+      <button class="btn-sketch active" id="tool-stick" onclick="setTool('stick')">🥢 Stick</button>
+      <button class="btn-sketch" id="tool-rake" onclick="setTool('rake')">🍴 Rake</button>
+      <button class="btn-sketch" id="tool-shell" onclick="setTool('shell')">🐚 Shell</button>
+      <button class="btn-sketch" id="tool-crab" onclick="setTool('crab')">🦀 Crab</button>
+      <button class="btn-sketch wave-btn" onclick="triggerBigWave()">🌊 Big Wave</button>
+      <button class="btn-sketch" id="motionBtn" onclick="enableMobileMotion()">📱 Motion</button>
+      <button class="btn-sketch" id="soundBtn" onclick="toggleOceanSound()">🔊 Surf: OFF</button>
+    </div>
+  </header>
+
+  <canvas id="beach-canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('beach-canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    const sandLayer = document.createElement('canvas');
+    const sCtx = sandLayer.getContext('2d');
+
+    const grainPatternCanvas = document.createElement('canvas');
+    const gCtx = grainPatternCanvas.getContext('2d');
+
+    let W = 0, H = 0;
+    let currentTool = 'stick';
+    let isDrawing = false;
+    let lastPt = null;
+
+    // --- 1D SPRING-FLUID WAVE SIMULATION ---
+    const NUM_NODES = 64;
+    let waveHeights = new Float32Array(NUM_NODES);
+    let waveVelocities = new Float32Array(NUM_NODES);
+    let wavePhase = 0;
+    let bigWaveSurge = 0;
+    let wetLineY = 0;
+    let currentBaseWaterY = 0;
+
+    // --- MOBILE-ONLY PHONE MOTION & TILT STATE ---
+    const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && window.innerWidth <= 1024);
+
+    let phoneTiltX = 0;
+    let phoneTiltY = 0;
+    let mobileSensorsBound = false;
+
+    const motionBtn = document.getElementById('motionBtn');
+    if (!isMobileDevice) {
+      motionBtn.style.display = 'none'; // Hide on desktop; water stays immune to desktop movement
+    }
+
+    function handlePhoneOrientation(e) {
+      if (!isMobileDevice) return;
+      if (e.gamma !== null) {
+        phoneTiltX = Math.max(-1, Math.min(1, e.gamma / 32));
+      }
+      if (e.beta !== null) {
+        const deltaBeta = (45 - e.beta) / 35;
+        phoneTiltY = Math.max(-0.45, Math.min(0.65, deltaBeta));
+      }
+    }
+
+    function handlePhoneMotion(e) {
+      if (!isMobileDevice) return;
+      const acc = e.acceleration || e.accelerationIncludingGravity;
+      if (!acc) return;
+
+      // Lateral phone movement sloshes water across the beach
+      const ax = acc.x || 0;
+      const ay = acc.y || 0;
+      if (Math.abs(ax) > 1.8) {
+        const impulse = Math.max(-14, Math.min(14, ax * 1.1));
+        for (let i = 0; i < NUM_NODES; i++) {
+          const sideWeight = ((i / (NUM_NODES - 1)) * 2 - 1);
+          waveVelocities[i] += sideWeight * impulse * 0.35;
+        }
+      }
+      // Upward/downward phone jolt creates a ripple surge
+      if (Math.abs(ay) > 12) {
+        bigWaveSurge = Math.min(1, bigWaveSurge + 0.35);
+      }
+    }
+
+    async function enableMobileMotion() {
+      if (!isMobileDevice) return;
+      let granted = true;
+
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          const res = await DeviceOrientationEvent.requestPermission();
+          granted = (res === 'granted');
+        } catch {
+          granted = false;
+        }
+      }
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        try {
+          const res = await DeviceMotionEvent.requestPermission();
+          granted = granted && (res === 'granted');
+        } catch {
+          granted = false;
+        }
+      }
+
+      if (granted && !mobileSensorsBound) {
+        mobileSensorsBound = true;
+        window.addEventListener('deviceorientation', handlePhoneOrientation);
+        window.addEventListener('devicemotion', handlePhoneMotion);
+        motionBtn.textContent = '📱 Motion: ON';
+        motionBtn.classList.add('active');
+      } else if (!granted) {
+        motionBtn.textContent = '📱 Denied';
+      }
+    }
+
+    // Auto-bind on Android/Chrome mobile where explicit permission prompt isn't required
+    if (isMobileDevice && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+      mobileSensorsBound = true;
+      window.addEventListener('deviceorientation', handlePhoneOrientation);
+      window.addEventListener('devicemotion', handlePhoneMotion);
+      motionBtn.textContent = '📱 Motion: ON';
+      motionBtn.classList.add('active');
+    }
+
+    // --- CONTINUOUS STICK-IN-SAND & SURF AUDIO ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx, noiseBuffer;
+    let surfOn = false, surfGain = null, surfFilter = null;
+    let sandGain = null, sandFilter = null, sandHighFilter = null;
+    let strokeSpeedDecay = 0;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new AudioCtx();
+        const len = audioCtx.sampleRate * 3;
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+        const sandSrc = audioCtx.createBufferSource();
+        sandSrc.buffer = noiseBuffer;
+        sandSrc.loop = true;
+
+        sandHighFilter = audioCtx.createBiquadFilter();
+        sandHighFilter.type = 'highpass';
+        sandHighFilter.frequency.value = 950;
+
+        sandFilter = audioCtx.createBiquadFilter();
+        sandFilter.type = 'bandpass';
+        sandFilter.frequency.value = 2100;
+        sandFilter.Q.value = 1.6;
+
+        sandGain = audioCtx.createGain();
+        sandGain.gain.value = 0.0001;
+
+        sandSrc.connect(sandHighFilter);
+        sandHighFilter.connect(sandFilter);
+        sandFilter.connect(sandGain);
+        sandGain.connect(audioCtx.destination);
+        sandSrc.start();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function updateSandFrictionSound(speedPx) {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const intensity = Math.min(1, speedPx / 28);
+      strokeSpeedDecay = intensity;
+
+      const targetFreq = 1400 + intensity * 1900 + (Math.random() - 0.5) * 350;
+      sandFilter.frequency.setTargetAtTime(targetFreq, now, 0.02);
+      sandGain.gain.setTargetAtTime(0.02 + intensity * 0.16, now, 0.015);
+    }
+
+    function toggleOceanSound() {
+      initAudio();
+      const btn = document.getElementById('soundBtn');
+      if (!surfOn) {
+        surfOn = true;
+        btn.textContent = '🔊 Surf: ON';
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        src.loop = true;
+
+        surfFilter = audioCtx.createBiquadFilter();
+        surfFilter.type = 'lowpass';
+        surfFilter.frequency.value = 300;
+
+        surfGain = audioCtx.createGain();
+        surfGain.gain.value = 0.08;
+
+        src.connect(surfFilter);
+        surfFilter.connect(surfGain);
+        surfGain.connect(audioCtx.destination);
+        src.start();
+        btn._src = src;
+      } else {
+        surfOn = false;
+        btn.textContent = '🔊 Surf: OFF';
+        if (btn._src) btn._src.stop();
+        surfGain = null;
+      }
+    }
+
+    // --- SAND GRAIN & RESIZE ---
+    function buildSandGrain() {
+      grainPatternCanvas.width = 160;
+      grainPatternCanvas.height = 160;
+      gCtx.fillStyle = '#f5e1b5';
+      gCtx.fillRect(0, 0, 160, 160);
+
+      for (let i = 0; i < 1100; i++) {
+        const x = Math.random() * 160;
+        const y = Math.random() * 160;
+        gCtx.fillStyle = Math.random() > 0.5 ? 'rgba(175, 125, 65, 0.24)' : 'rgba(255, 252, 240, 0.45)';
+        gCtx.fillRect(x, y, 2, 2);
+      }
+    }
+
+    function resize() {
+      const prevSand = document.createElement('canvas');
+      if (sandLayer.width > 0 && sandLayer.height > 0) {
+        prevSand.width = sandLayer.width;
+        prevSand.height = sandLayer.height;
+        prevSand.getContext('2d').drawImage(sandLayer, 0, 0);
+      }
+
+      W = canvas.width = sandLayer.width = window.innerWidth;
+      H = canvas.height = sandLayer.height = window.innerHeight - document.querySelector('header').offsetHeight;
+      wetLineY = H * 0.72;
+      currentBaseWaterY = H * 0.72;
+
+      if (prevSand.width > 0) {
+        sCtx.drawImage(prevSand, 0, 0);
+      }
+    }
+
+    function setTool(tool) {
+      currentTool = tool;
+      document.querySelectorAll('.toolbar .btn-sketch').forEach(b => b.classList.remove('active'));
+      const active = document.getElementById(`tool-${tool}`);
+      if (active) active.classList.add('active');
+    }
+
+    function triggerBigWave() {
+      initAudio();
+      bigWaveSurge = 1.0;
+      const center = Math.floor(NUM_NODES * (0.3 + Math.random() * 0.4));
+      for (let i = 0; i < NUM_NODES; i++) {
+        const dist = Math.abs(i - center);
+        waveVelocities[i] -= Math.max(0, 18 - dist * 0.9);
+      }
+    }
+
+    // --- CARVING & STAMPING ---
+    function carveSegment(x1, y1, x2, y2) {
+      sCtx.lineCap = 'round';
+      sCtx.lineJoin = 'round';
+
+      if (currentTool === 'stick') {
+        sCtx.globalCompositeOperation = 'source-over';
+        sCtx.strokeStyle = '#b08349';
+        sCtx.lineWidth = 6.5;
+        sCtx.beginPath();
+        sCtx.moveTo(x1, y1);
+        sCtx.lineTo(x2, y2);
+        sCtx.stroke();
+
+        sCtx.strokeStyle = '#8c6230';
+        sCtx.lineWidth = 2.2;
+        sCtx.beginPath();
+        sCtx.moveTo(x1, y1 - 1);
+        sCtx.lineTo(x2, y2 - 1);
+        sCtx.stroke();
+
+        sCtx.globalCompositeOperation = 'destination-over';
+        sCtx.strokeStyle = 'rgba(255, 250, 232, 0.65)';
+        sCtx.lineWidth = 10;
+        sCtx.beginPath();
+        sCtx.moveTo(x1, y1 + 2.5);
+        sCtx.lineTo(x2, y2 + 2.5);
+        sCtx.stroke();
+
+        sCtx.globalCompositeOperation = 'source-over';
+      } else if (currentTool === 'rake') {
+        const angle = Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2;
+        const offsets = [-12, -4, 4, 12];
+        offsets.forEach(off => {
+          const ox = Math.cos(angle) * off;
+          const oy = Math.sin(angle) * off;
+
+          sCtx.globalCompositeOperation = 'source-over';
+          sCtx.strokeStyle = '#b08349';
+          sCtx.lineWidth = 3.2;
+          sCtx.beginPath();
+          sCtx.moveTo(x1 + ox, y1 + oy);
+          sCtx.lineTo(x2 + ox, y2 + oy);
+          sCtx.stroke();
+
+          sCtx.globalCompositeOperation = 'destination-over';
+          sCtx.strokeStyle = 'rgba(255, 250, 232, 0.55)';
+          sCtx.lineWidth = 5.2;
+          sCtx.beginPath();
+          sCtx.moveTo(x1 + ox, y1 + oy + 1.8);
+          sCtx.lineTo(x2 + ox, y2 + oy + 1.8);
+          sCtx.stroke();
+        });
+        sCtx.globalCompositeOperation = 'source-over';
+      }
+    }
+
+    function stampItem(x, y) {
+      updateSandFrictionSound(18);
+      sCtx.save();
+      sCtx.globalCompositeOperation = 'source-over';
+      sCtx.translate(x, y);
+      sCtx.rotate((Math.random() - 0.5) * 0.6);
+
+      if (currentTool === 'shell') {
+        sCtx.fillStyle = '#fff1f2';
+        sCtx.strokeStyle = '#1e293b';
+        sCtx.lineWidth = 2.2;
+        sCtx.beginPath();
+        sCtx.arc(0, 2, 16, Math.PI, 0);
+        sCtx.lineTo(6, 14);
+        sCtx.lineTo(-6, 14);
+        sCtx.closePath();
+        sCtx.fill();
+        sCtx.stroke();
+
+        [-8, 0, 8].forEach(rx => {
+          sCtx.beginPath();
+          sCtx.moveTo(0, 11);
+          sCtx.lineTo(rx, -11);
+          sCtx.stroke();
+        });
+      } else if (currentTool === 'crab') {
+        sCtx.fillStyle = '#ef4444';
+        sCtx.strokeStyle = '#1e293b';
+        sCtx.lineWidth = 2;
+        sCtx.beginPath();
+        sCtx.ellipse(0, 0, 14, 10, 0, 0, Math.PI * 2);
+        sCtx.fill();
+        sCtx.stroke();
+        sCtx.fillStyle = '#ffffff';
+        sCtx.beginPath();
+        sCtx.arc(-5, -11, 3.5, 0, Math.PI * 2);
+        sCtx.arc(5, -11, 3.5, 0, Math.PI * 2);
+        sCtx.fill();
+        sCtx.stroke();
+        [-1, 1].forEach(dir => {
+          for (let l = -4; l <= 4; l += 4) {
+            sCtx.beginPath();
+            sCtx.moveTo(dir * 12, l);
+            sCtx.lineTo(dir * 20, l + 4);
+            sCtx.stroke();
+          }
+        });
+      }
+      sCtx.restore();
+    }
+
+    // --- CHECK IF CURSOR IS IN WATER OR ON DRY SAND ---
+    function getWaterSurfaceY(x) {
+      const idx = Math.max(0, Math.min(NUM_NODES - 1, Math.round((x / W) * (NUM_NODES - 1))));
+      return currentBaseWaterY + waveHeights[idx];
+    }
+
+    function splashWaterIfSubmerged(x, y, speed) {
+      const surfaceY = getWaterSurfaceY(x);
+      if (y < surfaceY - 4) return false; // Above shoreline = on dry sand!
+
+      const idx = Math.floor((x / W) * (NUM_NODES - 1));
+      if (idx >= 0 && idx < NUM_NODES) {
+        waveVelocities[idx] += Math.min(22, speed * 0.65);
+      }
+      return true;
+    }
+
+    // --- POINTER INPUT ---
+    canvas.addEventListener('pointerdown', e => {
+      initAudio();
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      if (currentTool === 'shell' || currentTool === 'crab') {
+        if (y < getWaterSurfaceY(x)) stampItem(x, y);
+      } else {
+        isDrawing = true;
+        lastPt = { x, y };
+        const inWater = splashWaterIfSubmerged(x, y, 12);
+        if (!inWater) {
+          carveSegment(x, y, x + 0.1, y + 0.1);
+          updateSandFrictionSound(10);
+        }
+      }
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      if (!isDrawing) return;
+      const dist = Math.hypot(x - lastPt.x, y - lastPt.y);
+      const inWater = splashWaterIfSubmerged(x, y, dist);
+
+      if (!inWater) {
+        carveSegment(lastPt.x, lastPt.y, x, y);
+        updateSandFrictionSound(dist);
+      } else if (sandGain && audioCtx) {
+        sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.02);
+      }
+      lastPt = { x, y };
+    });
+
+    window.addEventListener('pointerup', () => {
+      isDrawing = false;
+      lastPt = null;
+      if (sandGain && audioCtx) {
+        sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.03);
+      }
+    });
+
+    // --- FLUID SIMULATION & RENDER LOOP ---
+    let lastTime = performance.now();
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (isDrawing && sandGain && audioCtx) {
+        strokeSpeedDecay *= 0.82;
+        if (strokeSpeedDecay < 0.04) {
+          sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.03);
+        }
+      }
+
+      wavePhase += dt * 0.85;
+      if (bigWaveSurge > 0) bigWaveSurge = Math.max(0, bigWaveSurge - dt * 0.3);
+
+      // Mobile-only tiltY shifts tide depth; desktop stays completely unaffected
+      const mobileDepthShift = isMobileDevice ? phoneTiltY * 0.35 : 0;
+      const baseSurge = ((Math.sin(wavePhase) + 1) * 0.5) * 0.48 + bigWaveSurge * 0.78 + mobileDepthShift;
+      const clampedSurge = Math.max(0.06, Math.min(1.05, baseSurge));
+
+      const tension = 0.035;
+      const damping = 0.045;
+      const spread = 0.22;
+
+      for (let i = 0; i < NUM_NODES; i++) {
+        const normX = (i / (NUM_NODES - 1)) * 2 - 1;
+        const mobileSlopeOffset = isMobileDevice ? normX * phoneTiltX * (H * 0.28) : 0;
+        const organicRipple = Math.sin(i * 0.28 + wavePhase * 2.4) * 10 + Math.cos(i * 0.55 - wavePhase * 1.7) * 5;
+        const targetH = mobileSlopeOffset + organicRipple;
+
+        const force = tension * (targetH - waveHeights[i]);
+        waveVelocities[i] += force;
+        waveVelocities[i] *= (1 - damping);
+        waveHeights[i] += waveVelocities[i];
+      }
+
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < NUM_NODES; i++) {
+          if (i > 0) {
+            waveVelocities[i - 1] += spread * (waveHeights[i] - waveHeights[i - 1]);
+          }
+          if (i < NUM_NODES - 1) {
+            waveVelocities[i + 1] += spread * (waveHeights[i] - waveHeights[i + 1]);
+          }
+        }
+      }
+
+      currentBaseWaterY = H - 30 - clampedSurge * (H * 0.78);
+
+      if (surfOn && surfGain && surfFilter) {
+        surfGain.gain.setTargetAtTime(0.04 + clampedSurge * 0.13, audioCtx.currentTime, 0.1);
+        surfFilter.frequency.setTargetAtTime(220 + clampedSurge * 540, audioCtx.currentTime, 0.1);
+      }
+
+      // 1. Dry Sand Base
+      const pattern = ctx.createPattern(grainPatternCanvas, 'repeat');
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, W, H);
+
+      const marginX = W < 600 ? 28 : 58;
+      ctx.strokeStyle = 'rgba(220, 38, 38, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(marginX, 0);
+      ctx.lineTo(marginX, H);
+      ctx.stroke();
+
+      // 2. Wet Sand Zone
+      let highestCrestY = H;
+      const pts = [];
+      for (let i = 0; i < NUM_NODES; i++) {
+        const px = (i / (NUM_NODES - 1)) * W;
+        const py = currentBaseWaterY + waveHeights[i];
+        pts.push({ x: px, y: py });
+        if (py < highestCrestY) highestCrestY = py;
+      }
+
+      wetLineY = Math.min(wetLineY + 12 * dt, highestCrestY - 14);
+      ctx.fillStyle = 'rgba(176, 128, 62, 0.25)';
+      ctx.fillRect(0, wetLineY, W, H - wetLineY);
+
+      // 3. Carved Sand Layer
+      ctx.drawImage(sandLayer, 0, 0);
+
+      // 4. Smooth Fluid Ocean Body
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(pts[0].x, pts[0].y);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const midX = (pts[i].x + pts[i + 1].x) * 0.5;
+        const midY = (pts[i].y + pts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+      }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+
+      const waterGrad = ctx.createLinearGradient(0, highestCrestY, 0, H);
+      waterGrad.addColorStop(0, 'rgba(125, 211, 252, 0.52)');
+      waterGrad.addColorStop(0.35, 'rgba(14, 165, 233, 0.68)');
+      waterGrad.addColorStop(1, 'rgba(3, 105, 161, 0.84)');
+      ctx.fillStyle = waterGrad;
+      ctx.fill();
+
+      // Erode sand grooves under the water
+      sCtx.save();
+      sCtx.globalCompositeOperation = 'destination-out';
+      sCtx.beginPath();
+      sCtx.moveTo(0, H);
+      for (let i = 0; i < pts.length; i++) sCtx.lineTo(pts[i].x, pts[i].y + 8);
+      sCtx.lineTo(W, H);
+      sCtx.closePath();
+      sCtx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      sCtx.fill();
+      sCtx.restore();
+
+      // 5. Layered Seafoam & Inked Shoreline
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const midX = (pts[i].x + pts[i + 1].x) * 0.5;
+        const midY = (pts[i].y + pts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+      }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.stroke();
+
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.stroke();
+
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.75)';
+      ctx.stroke();
+
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const fy = pts[i].y + 20 + Math.sin(i * 0.6 + wavePhase * 3) * 3;
+        if (i === 0) ctx.moveTo(pts[i].x, fy);
+        else ctx.lineTo(pts[i].x, fy);
+      }
+      ctx.setLineDash([10, 8, 3, 8]);
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.restore();
+      requestAnimationFrame(loop);
+    }
+
+    buildSandGrain();
+    window.addEventListener('resize', resize);
+    resize();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exponential Bubble Wrap — Caviar Studios</title>
+  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #fcfaf2;
+      --ink: #1e293b;
+      --blue-pen: #1d4ed8;
+      --red-pen: #dc2626;
+      --highlighter: #fef08a;
+      --sticky: #fef9c3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Patrick Hand', cursive, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      background: #fffef9;
+      border-bottom: 2.5px solid var(--ink);
+      z-index: 25;
+    }
+
+    .back {
+      color: var(--ink);
+      text-decoration: none;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 6px 14px;
+      border: 2px solid var(--ink);
+      border-radius: 12px 4px 10px 6px;
+      background: var(--sticky);
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+    .back:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0px var(--ink); }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-size: 1rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill {
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      padding: 4px 13px;
+      border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+      font-weight: 700;
+      box-shadow: 2px 2px 0px var(--ink);
+    }
+
+    .pill strong { color: var(--red-pen); }
+    .pill.wallet strong { color: var(--blue-pen); }
+
+    .btn-sketch {
+      background: var(--highlighter);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      padding: 5px 13px;
+      border-radius: 10px 20px 12px 18px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      box-shadow: 3px 3px 0px var(--ink);
+      transition: transform 0.1s ease;
+    }
+    .btn-sketch:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0px var(--ink); }
+
+    .btn-shop-toggle {
+      background: #bfdbfe;
+    }
+
+    #main-area {
+      flex: 1;
+      position: relative;
+      display: flex;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Sticky-Note / Index Card Shop Drawer */
+    #shop-drawer {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      bottom: 14px;
+      width: 315px;
+      max-width: calc(100vw - 28px);
+      background: #fffef8;
+      border: 2.5px solid var(--ink);
+      border-radius: 16px 6px 18px 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 7px 7px 0px var(--ink);
+      transform: translateX(0);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      z-index: 22;
+      overflow-y: auto;
+    }
+
+    #shop-drawer.closed {
+      transform: translateX(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .shop-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 2px dashed var(--ink);
+    }
+
+    .shop-header h3 {
+      font-family: 'Architects Daughter', cursive;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--blue-pen);
+    }
+
+    .shop-item {
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      border-radius: 12px 4px 10px 6px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 3px 3px 0px rgba(30, 41, 59, 0.2);
+    }
+
+    .item-info h4 {
+      font-family: 'Architects Daughter', cursive;
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lvl-badge {
+      font-size: 0.72rem;
+      background: var(--highlighter);
+      border: 1.5px solid var(--ink);
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .item-info p {
+      font-size: 0.88rem;
+      color: #475569;
+      line-height: 1.25;
+    }
+
+    .buy-btn {
+      background: #bbf7d0;
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      padding: 6px 11px;
+      border-radius: 8px 14px 10px 12px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+
+    .buy-btn:disabled {
+      background: #e2e8f0;
+      color: #94a3b8;
+      border-color: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .buy-btn:not(:disabled):active { transform: translate(2px, 2px); box-shadow: 1px 1px 0px var(--ink); }
+
+    .buy-btn.nuke {
+      background: #fecaca;
+    }
+
+    /* Hand-drawn Jackpot Stamp */
+    #jackpot-toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.6) rotate(-4deg);
+      pointer-events: none;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      z-index: 30;
+      background: var(--sticky);
+      border: 3.5px solid var(--ink);
+      padding: 20px 36px;
+      border-radius: 18px 6px 20px 8px;
+      box-shadow: 10px 10px 0px var(--ink);
+    }
+
+    #jackpot-toast.active {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1) rotate(-3deg);
+    }
+
+    #jackpot-toast h2 {
+      font-family: 'Architects Daughter', cursive;
+      font-size: clamp(2.1rem, 5.5vw, 3.8rem);
+      font-weight: 700;
+      color: var(--red-pen);
+    }
+
+    #jackpot-toast span {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    #victory {
+      position: fixed;
+      inset: 0;
+      background: rgba(252, 250, 242, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 40;
+    }
+
+    #victory h1 {
+      font-family: 'Architects Daughter', cursive;
+      font-size: clamp(2.1rem, 5vw, 3.6rem);
+      color: var(--red-pen);
+      margin-bottom: 12px;
+    }
+
+    #victory p {
+      color: var(--ink);
+      font-size: 1.25rem;
+      margin-bottom: 24px;
+      max-width: 460px;
+    }
+
+    #victory button {
+      background: var(--highlighter);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      padding: 12px 30px;
+      border-radius: 14px 6px 16px 8px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 1.15rem;
+      cursor: pointer;
+      box-shadow: 5px 5px 0px var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="index.html" class="back">← Notebook</a>
+    <div class="hud">
+      <div class="pill" id="stageName">Page 1: Warmup</div>
+      <div class="pill">Odds: <strong id="oddsText">1 in 1</strong></div>
+      <div class="pill wallet">🫧 Pops: <strong id="walletText">0</strong></div>
+      <button class="btn-sketch" onclick="rerollSheet()">↻ New Sheet</button>
+      <button class="btn-sketch btn-shop-toggle" onclick="toggleShop()">🛒 Doodle Shop</button>
+      <button class="btn-sketch" id="ambienceBtn" onclick="toggleAmbience()">🎵 Lo-Fi Hum</button>
+    </div>
+  </header>
+
+  <div id="main-area">
+    <canvas id="game-canvas"></canvas>
+
+    <aside id="shop-drawer">
+      <div class="shop-header">
+        <h3>✏️ Sketch Upgrades</h3>
+        <button class="btn-sketch" onclick="toggleShop()">✕</button>
+      </div>
+
+      <div class="shop-item">
+        <div class="item-info">
+          <h4>🖐️ Fat Marker <span class="lvl-badge" id="lvl-radius">Lv 0</span></h4>
+          <p>Wider pop radius to crush clusters in one stroke.</p>
+        </div>
+        <button class="buy-btn" id="buy-radius" onclick="buyUpgrade('radius')">15 🫧</button>
+      </div>
+
+      <div class="shop-item">
+        <div class="item-info">
+          <h4>🤖 Doodle Bot <span class="lvl-badge" id="lvl-bots">0</span></h4>
+          <p>Little wind-up pen bots bounce around popping bubbles.</p>
+        </div>
+        <button class="buy-btn" id="buy-bots" onclick="buyUpgrade('bots')">25 🫧</button>
+      </div>
+
+      <div class="shop-item">
+        <div class="item-info">
+          <h4>⚡ Ink Arc <span class="lvl-badge" id="lvl-zap">0%</span></h4>
+          <p>Pops scribble lightning to nearby bubbles.</p>
+        </div>
+        <button class="buy-btn" id="buy-zap" onclick="buyUpgrade('zap')">40 🫧</button>
+      </div>
+
+      <div class="shop-item">
+        <div class="item-info">
+          <h4>🍀 Lucky Star <span class="lvl-badge" id="lvl-luck">1.0x</span></h4>
+          <p>Boosts jackpot odds on every single pop.</p>
+        </div>
+        <button class="buy-btn" id="buy-luck" onclick="buyUpgrade('luck')">60 🫧</button>
+      </div>
+
+      <div class="shop-item">
+        <div class="item-info">
+          <h4>🔄 Auto-Page <span class="lvl-badge" id="lvl-restock">OFF</span></h4>
+          <p>Flips to a fresh bubble page automatically.</p>
+        </div>
+        <button class="buy-btn" id="buy-restock" onclick="buyUpgrade('restock')">80 🫧</button>
+      </div>
+
+      <div class="shop-item">
+        <div class="item-info">
+          <h4>💣 Ink Spill</h4>
+          <p>Pop the entire page at once & roll every RNG.</p>
+        </div>
+        <button class="buy-btn nuke" id="buy-nuke" onclick="triggerNuke()">100 🫧</button>
+      </div>
+    </aside>
+  </div>
+
+  <div id="jackpot-toast">
+    <h2 id="toastTitle">JACKPOT!</h2>
+    <span id="toastSub">1 IN 1 HIT!</span>
+  </div>
+
+  <div id="victory">
+    <h1>1 IN 1,000,000,000,000!</h1>
+    <p>You beat astronomical RNG and popped the final trillion-to-one golden doodle!</p>
+    <button onclick="resetGame()">Start Fresh Notebook</button>
+  </div>
+
+  <script>
+    const stages = [
+      { name: 'Page 1: Warmup',         count: 1,   odds: 1,             penColor: '#1d4ed8', fillTint: 'rgba(191, 219, 254, 0.55)' },
+      { name: 'Page 2: Coin Flip',      count: 9,   odds: 2,             penColor: '#0369a1', fillTint: 'rgba(186, 230, 253, 0.55)' },
+      { name: 'Page 3: Deca-Pop',       count: 36,  odds: 10,            penColor: '#15803d', fillTint: 'rgba(187, 247, 208, 0.55)' },
+      { name: 'Page 4: Century',        count: 100, odds: 100,           penColor: '#7e22ce', fillTint: 'rgba(233, 213, 255, 0.55)' },
+      { name: 'Page 5: Kilo-Wrap',      count: 225, odds: 1000,          penColor: '#c2410c', fillTint: 'rgba(254, 215, 170, 0.55)' },
+      { name: '🏴‍☠️ Pirate Token Hunt',  count: 324, odds: 135000,        penColor: '#92400e', fillTint: 'rgba(254, 240, 138, 0.72)', pirate: true },
+      { name: 'Page 7: Mega-Odds',      count: 441, odds: 1000000,       penColor: '#4338ca', fillTint: 'rgba(199, 210, 254, 0.55)' },
+      { name: 'Page 8: Trillion Boss',  count: 576, odds: 1000000000000, penColor: '#be123c', fillTint: 'rgba(254, 205, 211, 0.55)' }
+    ];
+
+    let stageIdx = 0;
+    let popsWallet = 0;
+    let stageLocked = false;
+    let bubbles = [];
+    let unpoppedCount = 0;
+    let particles = [];
+    let rings = [];
+    let zaps = [];
+    let bots = [];
+    let shakeTime = 0, shakeMag = 0;
+    let pointerPos = { x: -999, y: -999, active: false };
+
+    const upgrades = {
+      radius:  { level: 0, cost: 15,  scale: 1.75 },
+      bots:    { level: 0, cost: 25,  scale: 1.85 },
+      zap:     { level: 0, cost: 40,  scale: 1.8 },
+      luck:    { level: 0, cost: 60,  scale: 2.1 },
+      restock: { level: 0, cost: 80,  max: 1 },
+      nuke:    { cost: 100 }
+    };
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const stageNameEl = document.getElementById('stageName');
+    const oddsText = document.getElementById('oddsText');
+    const walletText = document.getElementById('walletText');
+    const toast = document.getElementById('jackpot-toast');
+    const toastTitle = document.getElementById('toastTitle');
+    const toastSub = document.getElementById('toastSub');
+    const victory = document.getElementById('victory');
+
+    // Offscreen Sketch Sprites + Cached Notebook Paper Pattern
+    let unpoppedSprite = document.createElement('canvas');
+    let poppedSprite = document.createElement('canvas');
+    let goldSprite = document.createElement('canvas');
+    let paperBgCanvas = document.createElement('canvas');
+
+    function buildPaperTexture(w, h) {
+      paperBgCanvas.width = w;
+      paperBgCanvas.height = h;
+      const p = paperBgCanvas.getContext('2d');
+      p.fillStyle = '#fcfaf2';
+      p.fillRect(0, 0, w, h);
+
+      // Horizontal ruled blue lines
+      p.strokeStyle = '#d4e4f7';
+      p.lineWidth = 1;
+      for (let y = 32; y < h; y += 32) {
+        p.beginPath();
+        p.moveTo(0, y);
+        p.lineTo(w, y);
+        p.stroke();
+      }
+
+      // Vertical red margin line
+      const marginX = w < 600 ? 32 : 64;
+      p.strokeStyle = '#f28b82';
+      p.lineWidth = 2;
+      p.beginPath();
+      p.moveTo(marginX, 0);
+      p.lineTo(marginX, h);
+      p.stroke();
+    }
+
+    function buildBubbleSprites(radius, penColor, fillTint, isPirate) {
+      const size = Math.ceil(radius * 2 + 14);
+      const mid = size / 2;
+      [unpoppedSprite, poppedSprite, goldSprite].forEach(c => { c.width = size; c.height = size; });
+
+      // 1. Hand-drawn Unpopped Bubble
+      const uCtx = unpoppedSprite.getContext('2d');
+      uCtx.beginPath();
+      uCtx.arc(mid, mid, radius, 0, Math.PI * 2);
+      uCtx.fillStyle = fillTint;
+      uCtx.fill();
+
+      // Double-pass slightly offset ink stroke for sketchy look
+      uCtx.lineWidth = 2;
+      uCtx.strokeStyle = '#1e293b';
+      uCtx.stroke();
+      uCtx.beginPath();
+      uCtx.ellipse(mid + 0.6, mid - 0.6, radius * 0.98, radius * 1.01, 0.2, 0, Math.PI * 2);
+      uCtx.lineWidth = 1;
+      uCtx.strokeStyle = penColor;
+      uCtx.stroke();
+
+      // Sketchy white shine crescent
+      uCtx.beginPath();
+      uCtx.arc(mid - radius * 0.25, mid - radius * 0.25, radius * 0.45, Math.PI * 1.05, Math.PI * 1.45);
+      uCtx.lineWidth = Math.max(2, radius * 0.12);
+      uCtx.lineCap = 'round';
+      uCtx.strokeStyle = '#ffffff';
+      uCtx.stroke();
+
+      if (isPirate && radius >= 12) {
+        uCtx.font = `${Math.floor(radius * 0.9)}px sans-serif`;
+        uCtx.textAlign = 'center';
+        uCtx.textBaseline = 'middle';
+        uCtx.fillText('🪙', mid, mid + 1);
+      }
+
+      // 2. Popped X-ed Out Scribble Bubble
+      const pCtx = poppedSprite.getContext('2d');
+      pCtx.beginPath();
+      pCtx.arc(mid, mid, radius * 0.9, 0, Math.PI * 2);
+      pCtx.fillStyle = 'rgba(203, 213, 225, 0.35)';
+      pCtx.fill();
+      pCtx.setLineDash([4, 3]);
+      pCtx.lineWidth = 1.5;
+      pCtx.strokeStyle = '#64748b';
+      pCtx.stroke();
+      pCtx.setLineDash([]);
+
+      // Hand-drawn X scribble inside popped bubble
+      pCtx.beginPath();
+      pCtx.moveTo(mid - radius * 0.38, mid - radius * 0.38);
+      pCtx.lineTo(mid + radius * 0.38, mid + radius * 0.38);
+      pCtx.moveTo(mid + radius * 0.38, mid - radius * 0.38);
+      pCtx.lineTo(mid - radius * 0.38, mid + radius * 0.38);
+      pCtx.lineWidth = 1.8;
+      pCtx.strokeStyle = '#64748b';
+      pCtx.stroke();
+
+      // 3. Gold Star Jackpot Bubble
+      const gCtx = goldSprite.getContext('2d');
+      gCtx.beginPath();
+      gCtx.arc(mid, mid, radius * 1.15, 0, Math.PI * 2);
+      gCtx.fillStyle = '#fde047';
+      gCtx.fill();
+      gCtx.lineWidth = 2.5;
+      gCtx.strokeStyle = '#1e293b';
+      gCtx.stroke();
+    }
+
+    // --- WEB AUDIO ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx, noiseBuffer, ambienceOn = false, ambienceNodes = [];
+    let lastPopSoundTime = 0;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new AudioCtx();
+        const len = audioCtx.sampleRate * 0.12;
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playPop() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      if (now - lastPopSoundTime < 0.014) return;
+      lastPopSoundTime = now;
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1750 + Math.random() * 850, now);
+      filter.Q.setValueAtTime(2.4, now);
+
+      const nGain = audioCtx.createGain();
+      nGain.gain.setValueAtTime(0.55, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(audioCtx.destination);
+      noise.start(now);
+      noise.stop(now + 0.032);
+
+      const osc = audioCtx.createOscillator();
+      const oGain = audioCtx.createGain();
+      osc.frequency.setValueAtTime(210 + Math.random() * 65, now);
+      osc.frequency.exponentialRampToValueAtTime(52, now + 0.042);
+      oGain.gain.setValueAtTime(0.38, now);
+      oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      osc.connect(oGain);
+      oGain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.048);
+    }
+
+    function playJackpotSound() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        const t = now + i * 0.045;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.22, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.6);
+      });
+    }
+
+    function toggleAmbience() {
+      initAudio();
+      const btn = document.getElementById('ambienceBtn');
+      if (!ambienceOn) {
+        ambienceOn = true;
+        btn.textContent = '🎵 Hum: ON';
+        [130.81, 196.0, 261.63].forEach(freq => {
+          const osc = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          filter.type = 'lowpass';
+          filter.frequency.value = 340;
+          gain.gain.value = 0.025;
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          ambienceNodes.push(osc);
+        });
+      } else {
+        ambienceOn = false;
+        btn.textContent = '🎵 Lo-Fi Hum';
+        ambienceNodes.forEach(o => o.stop());
+        ambienceNodes = [];
+      }
+    }
+
+    function toggleShop() {
+      document.getElementById('shop-drawer').classList.toggle('closed');
+    }
+
+    function getLuckMultiplier() {
+      return 1 + upgrades.luck.level * 0.5;
+    }
+
+    function getEffectiveOdds() {
+      return Math.max(1, Math.round(stages[stageIdx].odds / getLuckMultiplier()));
+    }
+
+    function updateHUD() {
+      walletText.textContent = popsWallet.toLocaleString();
+      oddsText.textContent = `1 in ${getEffectiveOdds().toLocaleString()}`;
+
+      document.getElementById('lvl-radius').textContent = `Lv ${upgrades.radius.level}`;
+      document.getElementById('buy-radius').textContent = `${upgrades.radius.cost} 🫧`;
+      document.getElementById('buy-radius').disabled = popsWallet < upgrades.radius.cost;
+
+      document.getElementById('lvl-bots').textContent = `${upgrades.bots.level}`;
+      document.getElementById('buy-bots').textContent = `${upgrades.bots.cost} 🫧`;
+      document.getElementById('buy-bots').disabled = popsWallet < upgrades.bots.cost;
+
+      document.getElementById('lvl-zap').textContent = `${upgrades.zap.level * 12}%`;
+      document.getElementById('buy-zap').textContent = `${upgrades.zap.cost} 🫧`;
+      document.getElementById('buy-zap').disabled = popsWallet < upgrades.zap.cost || upgrades.zap.level >= 7;
+
+      document.getElementById('lvl-luck').textContent = `${getLuckMultiplier().toFixed(1)}x`;
+      document.getElementById('buy-luck').textContent = `${upgrades.luck.cost} 🫧`;
+      document.getElementById('buy-luck').disabled = popsWallet < upgrades.luck.cost;
+
+      const restockBtn = document.getElementById('buy-restock');
+      if (upgrades.restock.level >= 1) {
+        document.getElementById('lvl-restock').textContent = 'ON';
+        restockBtn.textContent = 'OWNED';
+        restockBtn.disabled = true;
+      } else {
+        restockBtn.textContent = `${upgrades.restock.cost} 🫧`;
+        restockBtn.disabled = popsWallet < upgrades.restock.cost;
+      }
+
+      document.getElementById('buy-nuke').disabled = popsWallet < upgrades.nuke.cost || stageLocked;
+    }
+
+    function buyUpgrade(key) {
+      const u = upgrades[key];
+      if (popsWallet < u.cost || (u.max && u.level >= u.max)) return;
+      popsWallet -= u.cost;
+      u.level++;
+      if (u.scale) u.cost = Math.round(u.cost * u.scale);
+
+      if (key === 'bots') {
+        bots.push({
+          x: canvas.width / 2,
+          y: canvas.height / 2,
+          vx: (Math.random() > 0.5 ? 1 : -1) * (3 + Math.random() * 2.5),
+          vy: (Math.random() > 0.5 ? 1 : -1) * (3 + Math.random() * 2.5)
+        });
+      }
+      playJackpotSound();
+      updateHUD();
+    }
+
+    function triggerNuke() {
+      if (popsWallet < upgrades.nuke.cost || stageLocked) return;
+      popsWallet -= upgrades.nuke.cost;
+      shakeTime = 20;
+      shakeMag = 14;
+      updateHUD();
+
+      for (let i = 0; i < bubbles.length; i++) {
+        if (!bubbles[i].popped && !stageLocked) {
+          popSingleBubble(bubbles[i], false);
+        }
+      }
+    }
+
+    let sheetRect = { x: 0, y: 0, w: 0, h: 0 };
+
+    function setupStage() {
+      stageLocked = false;
+      bubbles = [];
+      const st = stages[stageIdx];
+      stageNameEl.textContent = st.name;
+
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight - document.querySelector('header').offsetHeight;
+      buildPaperTexture(canvas.width, canvas.height);
+
+      const cols = Math.ceil(Math.sqrt(st.count));
+      const rows = Math.ceil(st.count / cols);
+
+      const pad = 28;
+      const availW = canvas.width - pad * 2;
+      const availH = canvas.height - pad * 2;
+      const spacing = Math.max(20, Math.min(110, Math.floor(Math.min(availW / cols, availH / rows))));
+      const radius = Math.max(8, spacing * 0.43);
+
+      buildBubbleSprites(radius, st.penColor, st.fillTint, st.pirate);
+
+      const gridW = cols * spacing + spacing * 0.4;
+      const gridH = rows * spacing;
+      const startX = (canvas.width - gridW) / 2 + spacing * 0.5;
+      const startY = (canvas.height - gridH) / 2 + spacing * 0.5;
+
+      sheetRect = {
+        x: startX - spacing * 0.7,
+        y: startY - spacing * 0.7,
+        w: gridW + spacing * 0.4,
+        h: gridH + spacing * 0.4
+      };
+
+      let created = 0;
+      for (let r = 0; r < rows; r++) {
+        const stagger = (r % 2 === 1) ? spacing * 0.25 : 0;
+        for (let c = 0; c < cols && created < st.count; c++) {
+          created++;
+          bubbles.push({
+            x: startX + c * spacing + stagger,
+            y: startY + r * spacing,
+            r: radius,
+            popped: false,
+            jackpot: false,
+            scale: 1
+          });
+        }
+      }
+      unpoppedCount = bubbles.length;
+      updateHUD();
+    }
+
+    function rerollSheet() {
+      if (!stageLocked) setupStage();
+    }
+
+    function popSingleBubble(b, allowChain = true) {
+      if (stageLocked || b.popped) return;
+      b.popped = true;
+      b.scale = 0.85;
+      unpoppedCount--;
+      popsWallet++;
+      playPop();
+
+      const effectiveOdds = getEffectiveOdds();
+      if (Math.random() < (1 / effectiveOdds)) {
+        updateHUD();
+        triggerJackpot(b);
+        return;
+      }
+
+      if (allowChain && upgrades.zap.level > 0 && Math.random() < upgrades.zap.level * 0.12) {
+        const reach = b.r * 3.6;
+        for (let i = 0; i < bubbles.length; i++) {
+          const other = bubbles[i];
+          if (!other.popped && Math.hypot(other.x - b.x, other.y - b.y) <= reach) {
+            zaps.push({ x1: b.x, y1: b.y, x2: other.x, y2: other.y, alpha: 1 });
+            popSingleBubble(other, false);
+            break;
+          }
+        }
+      }
+
+      updateHUD();
+
+      if (unpoppedCount <= 0 && !stageLocked && upgrades.restock.level >= 1) {
+        setTimeout(() => { if (!stageLocked) setupStage(); }, 220);
+      }
+    }
+
+    function triggerJackpot(b) {
+      stageLocked = true;
+      b.jackpot = true;
+      b.scale = 1.45;
+      shakeTime = 18;
+      shakeMag = 12;
+      playJackpotSound();
+
+      const bonus = (stageIdx + 1) * 15;
+      popsWallet += bonus;
+      updateHUD();
+
+      rings.push({ x: b.x, y: b.y, r: b.r, alpha: 1 });
+      const inkColors = ['#1d4ed8', '#dc2626', '#facc15', '#16a34a'];
+      for (let i = 0; i < 65; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 2.5 + Math.random() * 11;
+        particles.push({
+          x: b.x, y: b.y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 2,
+          size: 4 + Math.random() * 5,
+          color: inkColors[i % inkColors.length],
+          alpha: 1
+        });
+      }
+
+      const st = stages[stageIdx];
+      toastTitle.textContent = st.pirate ? '🏴‍☠️ PIRATE DOODLE!' : 'JACKPOT HIT!';
+      toastSub.textContent = `1 IN ${getEffectiveOdds().toLocaleString()} (+${bonus} 🫧)`;
+      toast.classList.add('active');
+
+      setTimeout(() => {
+        toast.classList.remove('active');
+        if (stageIdx < stages.length - 1) {
+          stageIdx++;
+          setupStage();
+        } else {
+          victory.style.display = 'flex';
+        }
+      }, 1350);
+    }
+
+    let isPointerDown = false;
+
+    function popAtPoint(mx, my) {
+      if (stageLocked) return;
+      const extraRadius = upgrades.radius.level * 18;
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
+        if (b.popped) continue;
+        const hitDist = b.r * 1.1 + extraRadius;
+        const dx = mx - b.x;
+        const dy = my - b.y;
+        if (dx * dx + dy * dy <= hitDist * hitDist) {
+          popSingleBubble(b, true);
+          if (extraRadius === 0) break;
+        }
+      }
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      isPointerDown = true;
+      const rect = canvas.getBoundingClientRect();
+      pointerPos = { x: e.clientX - rect.left, y: e.clientY - rect.top, active: true };
+      popAtPoint(pointerPos.x, pointerPos.y);
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      const rect = canvas.getBoundingClientRect();
+      pointerPos.x = e.clientX - rect.left;
+      pointerPos.y = e.clientY - rect.top;
+      pointerPos.active = true;
+      if (isPointerDown) popAtPoint(pointerPos.x, pointerPos.y);
+    });
+
+    canvas.addEventListener('pointerleave', () => { pointerPos.active = false; });
+    window.addEventListener('pointerup', () => { isPointerDown = false; });
+
+    function render() {
+      const st = stages[stageIdx];
+      ctx.drawImage(paperBgCanvas, 0, 0);
+
+      ctx.save();
+      if (shakeTime > 0) {
+        shakeTime--;
+        ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
+      }
+
+      // Sketchy Sheet Box with Ink Shadow
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.14)';
+      ctx.fillRect(sheetRect.x + 6, sheetRect.y + 6, sheetRect.w, sheetRect.h);
+
+      ctx.fillStyle = st.pirate ? '#fefce8' : '#ffffff';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(sheetRect.x, sheetRect.y, sheetRect.w, sheetRect.h);
+      ctx.strokeRect(sheetRect.x, sheetRect.y, sheetRect.w, sheetRect.h);
+
+      // Bubbles
+      const half = unpoppedSprite.width / 2;
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
+        b.scale += (1 - b.scale) * 0.2;
+        const sprite = b.jackpot ? goldSprite : (b.popped ? poppedSprite : unpoppedSprite);
+        if (Math.abs(b.scale - 1) > 0.01) {
+          const s = unpoppedSprite.width * b.scale;
+          ctx.drawImage(sprite, b.x - s / 2, b.y - s / 2, s, s);
+        } else {
+          ctx.drawImage(sprite, b.x - half, b.y - half);
+        }
+      }
+
+      // Blue Ballpoint Ink Arcs
+      for (let i = zaps.length - 1; i >= 0; i--) {
+        const z = zaps[i];
+        z.alpha -= 0.08;
+        if (z.alpha <= 0) { zaps.splice(i, 1); continue; }
+        ctx.beginPath();
+        ctx.moveTo(z.x1, z.y1);
+        ctx.lineTo((z.x1 + z.x2) / 2 + (Math.random() - 0.5) * 16, (z.y1 + z.y2) / 2 + (Math.random() - 0.5) * 16);
+        ctx.lineTo(z.x2, z.y2);
+        ctx.strokeStyle = `rgba(29, 78, 216, ${z.alpha})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // Doodle Bots (Little Sketched Wind-Up Circles)
+      for (let i = 0; i < bots.length; i++) {
+        const bot = bots[i];
+        bot.x += bot.vx;
+        bot.y += bot.vy;
+        if (bot.x < sheetRect.x || bot.x > sheetRect.x + sheetRect.w) bot.vx *= -1;
+        if (bot.y < sheetRect.y || bot.y > sheetRect.y + sheetRect.h) bot.vy *= -1;
+
+        if (!stageLocked) {
+          for (let j = 0; j < bubbles.length; j++) {
+            const b = bubbles[j];
+            if (!b.popped && Math.hypot(bot.x - b.x, bot.y - b.y) <= b.r + 8) {
+              popSingleBubble(b, true);
+              break;
+            }
+          }
+        }
+
+        ctx.beginPath();
+        ctx.arc(bot.x, bot.y, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#fef08a';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#1e293b';
+        ctx.stroke();
+      }
+
+      // Dashed Marker Radius Preview
+      if (upgrades.radius.level > 0 && pointerPos.active) {
+        ctx.beginPath();
+        ctx.setLineDash([5, 4]);
+        ctx.arc(pointerPos.x, pointerPos.y, 16 + upgrades.radius.level * 18, 0, Math.PI * 2);
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Ink Shockwave Rings
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const r = rings[i];
+        r.r += 14;
+        r.alpha -= 0.03;
+        if (r.alpha <= 0) { rings.splice(i, 1); continue; }
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(220, 38, 38, ${r.alpha})`;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+      }
+
+      // Ink Splatter Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.35;
+        p.alpha -= 0.02;
+        if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+
+      requestAnimationFrame(render);
+    }
+
+    function resetGame() {
+      stageIdx = 0;
+      popsWallet = 0;
+      bots = [];
+      upgrades.radius = { level: 0, cost: 15, scale: 1.75 };
+      upgrades.bots = { level: 0, cost: 25, scale: 1.85 };
+      upgrades.zap = { level: 0, cost: 40, scale: 1.8 };
+      upgrades.luck = { level: 0, cost: 60, scale: 2.1 };
+      upgrades.restock = { level: 0, cost: 80, max: 1 };
+      victory.style.display = 'none';
+      setupStage();
+    }
+
+    window.addEventListener('resize', setupStage);
+    setupStage();
+    render();
+  </script>
+</body>
+</html>

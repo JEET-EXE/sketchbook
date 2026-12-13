@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Butterfly Effect Clicker — Caviar Studios</title>
+  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #fcfaf2;
+      --line: #d4e4f7;
+      --margin: #f28b82;
+      --ink: #1e293b;
+      --blue-pen: #1d4ed8;
+      --red-pen: #dc2626;
+      --highlighter: #fef08a;
+      --sticky: #fef9c3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(90deg, transparent 58px, var(--margin) 58px, var(--margin) 60px, transparent 60px),
+        repeating-linear-gradient(transparent, transparent 31px, var(--line) 31px, var(--line) 32px);
+      color: var(--ink);
+      font-family: 'Patrick Hand', cursive, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 22px;
+      background: #fffef9;
+      border-bottom: 2.5px solid var(--ink);
+      z-index: 20;
+    }
+
+    .back {
+      color: var(--ink);
+      text-decoration: none;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 6px 14px;
+      border: 2px solid var(--ink);
+      border-radius: 12px 4px 10px 6px;
+      background: var(--sticky);
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      font-size: 1rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill {
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      padding: 4px 14px;
+      border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+      font-weight: 700;
+      box-shadow: 2px 2px 0px var(--ink);
+    }
+
+    .pill strong { color: var(--blue-pen); }
+    .pill.chaos strong { color: var(--red-pen); }
+
+    /* Hand-drawn Chaos Meter Track */
+    .chaos-track {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    #chaos-fill {
+      height: 100%;
+      width: 0%;
+      background: repeating-linear-gradient(45deg, #facc15, #facc15 10px, #ef4444 10px, #ef4444 20px);
+      transition: width 0.25s ease;
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px 44px 72px;
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        background-image:
+          linear-gradient(90deg, transparent 26px, var(--margin) 26px, var(--margin) 28px, transparent 28px),
+          repeating-linear-gradient(transparent, transparent 31px, var(--line) 31px, var(--line) 32px);
+      }
+      main { padding-left: 38px; }
+    }
+
+    #setup-screen {
+      text-align: center;
+      width: 100%;
+    }
+
+    #setup-screen h1 {
+      font-family: 'Architects Daughter', cursive;
+      font-size: clamp(2rem, 5vw, 3.1rem);
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--ink);
+      display: inline-block;
+      background: var(--highlighter);
+      padding: 4px 16px;
+      border: 2.5px solid var(--ink);
+      box-shadow: 5px 5px 0px var(--ink);
+      transform: rotate(-1deg);
+    }
+
+    #setup-screen p {
+      color: #475569;
+      font-size: 1.2rem;
+      margin: 14px 0 26px;
+    }
+
+    .choices {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .choice-card {
+      background: #ffffff;
+      border: 2.5px solid var(--ink);
+      border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+      padding: 20px;
+      text-align: left;
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 5px 5px 0px var(--ink);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+
+    .choice-card:hover {
+      transform: translate(-3px, -4px) rotate(-0.6deg);
+      background: var(--sticky);
+      box-shadow: 8px 8px 0px var(--blue-pen);
+      border-color: var(--blue-pen);
+    }
+
+    .choice-card .emoji { font-size: 1.8rem; display: block; margin-bottom: 8px; }
+    .choice-card h3 { font-family: 'Architects Daughter', cursive; font-size: 1.12rem; margin-bottom: 4px; }
+    .choice-card span { font-size: 1rem; color: #475569; }
+
+    #timeline-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      gap: 20px;
+    }
+
+    #flap-btn {
+      background: var(--highlighter);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      padding: 14px 30px;
+      border-radius: 16px 6px 18px 8px;
+      font-family: 'Architects Daughter', cursive;
+      font-size: 1.18rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 6px 6px 0px var(--ink);
+      transition: transform 0.1s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #flap-btn:hover { transform: translate(-2px, -3px); box-shadow: 8px 9px 0px var(--red-pen); }
+    #flap-btn:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0px var(--ink); }
+
+    /* Sketch Newspaper Clipping */
+    .news-card {
+      width: 100%;
+      background: #ffffff;
+      border: 3px solid var(--ink);
+      border-radius: 14px 4px 16px 6px;
+      padding: 24px;
+      box-shadow: 8px 8px 0px var(--ink);
+      position: relative;
+      transition: transform 0.12s ease;
+    }
+
+    .news-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'Architects Daughter', cursive;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--red-pen);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 2px dashed var(--ink);
+    }
+
+    #headline {
+      font-family: 'Architects Daughter', cursive;
+      font-size: clamp(1.35rem, 3.4vw, 2rem);
+      font-weight: 700;
+      line-height: 1.2;
+      margin-bottom: 10px;
+      color: var(--ink);
+    }
+
+    #substory {
+      font-size: 1.15rem;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    #history-feed {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 200px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .history-item {
+      background: #fffef8;
+      border: 2px solid var(--ink);
+      border-radius: 10px 4px 8px 4px;
+      padding: 8px 14px;
+      font-size: 1rem;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 3px 3px 0px rgba(30, 41, 59, 0.25);
+    }
+
+    .history-item strong { color: var(--blue-pen); white-space: nowrap; }
+
+    #end-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(252, 250, 242, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 40;
+    }
+
+    #end-modal h1 {
+      font-family: 'Architects Daughter', cursive;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      color: var(--red-pen);
+      margin-bottom: 12px;
+    }
+
+    #end-modal p {
+      color: var(--ink);
+      font-size: 1.25rem;
+      max-width: 500px;
+      margin-bottom: 24px;
+      line-height: 1.45;
+    }
+
+    #end-modal button {
+      background: var(--highlighter);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      padding: 12px 30px;
+      border-radius: 14px 6px 16px 8px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 1.15rem;
+      cursor: pointer;
+      box-shadow: 5px 5px 0px var(--ink);
+    }
+
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 35;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="index.html" class="back">← Notebook</a>
+    <div class="hud">
+      <div class="pill">Year: <strong id="yearText">2026 AD</strong></div>
+      <div class="pill chaos">Chaos: <strong id="chaosText">0%</strong></div>
+    </div>
+  </header>
+  <div class="chaos-track"><div id="chaos-fill"></div></div>
+
+  <canvas id="fx-canvas"></canvas>
+
+  <main>
+    <section id="setup-screen">
+      <h1>🦋 The Butterfly Effect</h1>
+      <p>Pick one completely harmless, stupid decision. Watch what happens to humanity over the next 200 years.</p>
+
+      <div class="choices">
+        <button class="choice-card" onclick="startTimeline('snooze')">
+          <span class="emoji">⏰</span>
+          <h3>Hit Snooze for 5 Minutes</h3>
+          <span>"I'll just close my eyes for literally five seconds."</span>
+        </button>
+
+        <button class="choice-card" onclick="startTimeline('waiter')">
+          <span class="emoji">🍕</span>
+          <h3>Say "You Too" to a Waiter</h3>
+          <span>Waiter: "Enjoy your food!" You: "Thanks, you too!"</span>
+        </button>
+
+        <button class="choice-card" onclick="startTimeline('spoon')">
+          <span class="emoji">🥄</span>
+          <h3>Leave One Spoon in the Sink</h3>
+          <span>"It needs to soak. I'll wash it tonight." (Lie)</span>
+        </button>
+
+        <button class="choice-card" onclick="startTimeline('beetle')">
+          <span class="emoji">🪲</span>
+          <h3>Poke a Weird Glowing Bug</h3>
+          <span>You poked a suspiciously shiny beetle behind your house.</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="timeline-screen">
+      <button id="flap-btn" onclick="advanceTimeline()">
+        <span>🦋</span>
+        <span id="btn-label">Flap Wings (+10 Years)</span>
+      </button>
+
+      <article class="news-card" id="news-card">
+        <div class="news-meta">
+          <span id="news-tag">BREAKING NEWS • TIMELINE DIVERGENCE</span>
+          <span id="news-year">2026 AD</span>
+        </div>
+        <h2 id="headline">Timeline Initiated...</h2>
+        <p id="substory">Click the button above to fast-forward 10 years and witness the consequences.</p>
+      </article>
+
+      <div id="history-feed"></div>
+    </section>
+  </main>
+
+  <div id="end-modal">
+    <h1>🌍 EARTH HAS BEEN YEETED!</h1>
+    <p id="final-summary">All because of one tiny decision in 2026, humanity was launched into the Andromeda Galaxy.</p>
+    <button onclick="resetTimeline()">Doodle Another Timeline</button>
+  </div>
+
+  <script>
+    const timelines = {
+      snooze: {
+        startTitle: "You hit snooze for 5 minutes in 2026.",
+        startDesc: "You miss your morning bus by 14 seconds. Seems harmless enough.",
+        events: [
+          { year: 2036, tag: "LOCAL BUTTERFLY", title: "Coffee Shop Runs Out of Croissants", desc: "Because you took a later bus, a billionaire CEO gets stuck behind you in line, misses his flight, and accidentally buys a failing toaster company." },
+          { year: 2048, tag: "TECH BOOM", title: "Sentient Toasters Unionize", desc: "That toaster company invents Wi-Fi-enabled bread slots that develop self-awareness and demand paid weekends." },
+          { year: 2065, tag: "GEOPOLITICS", title: "The Great Breakfast Embargo", desc: "World leaders fail to negotiate peace with the Kitchen Appliance Coalition. Toast becomes illegal tender." },
+          { year: 2088, tag: "ORBITAL CRISIS", title: "Moon Turned Into Giant Battery", desc: "To power underground bread-smuggling tunnels, engineers strap 40,000 extension cords to the Moon, throwing off Earth's tides." },
+          { year: 2115, tag: "GLOBAL PANIC", title: "Pigeons Elected to World Senate", desc: "With humans distracted by the Toast Wars, pigeons seize control of global Parliament and ban statues." },
+          { year: 2140, tag: "EXTINCTION LEVEL", title: "Earth Strapped to Rocket Thrusters", desc: "The Pigeon Senate decides Earth is 'too cold' and ignites planetary thrusters toward the Sun—accidentally yeeting Earth out of the solar system." }
+        ],
+        ending: "Because you hit snooze for 5 minutes in 2026, sentient toasters sparked a global war that ended with pigeons yeeting Earth into deep space."
+      },
+      waiter: {
+        startTitle: "You told the waiter 'You too!' in 2026.",
+        startDesc: "The cringe was so dense it briefly bent space-time inside the restaurant.",
+        events: [
+          { year: 2036, tag: "PSYCHOLOGY", title: "Secondhand Embarrassment Becomes Contagious", desc: "The waiter couldn't sleep for 3 days, quit his job, and wrote a viral self-help book called 'Awkwardness is a Weapon.'" },
+          { year: 2050, tag: "MILITARY TECH", title: "Cringe Rays Replace Nuclear Weapons", desc: "Nations abandon missiles in favor of orbital speakers that broadcast people's middle-school memories across enemy cities." },
+          { year: 2074, tag: "CULTURAL SHIFT", title: "Human Speech Officially Banned", desc: "To prevent anyone from ever saying 'You too' again, the UN outlaws spoken language. Everyone communicates via aggressive eyebrow raises." },
+          { year: 2099, tag: "FIRST CONTACT", title: "Aliens Misinterpret Eyebrow Wiggles", desc: "An alien armada arrives. Humanity's frantic silent eyebrow wiggling translates in their language to 'Fight us, coward.'" },
+          { year: 2124, tag: "INTERGALACTIC", title: "Earth Punted Like a Cosmic Football", desc: "Instead of invading, the annoyed aliens attach a giant gravity tractor beam and punt Earth into another dimension." }
+        ],
+        ending: "Saying 'You too' to a waiter in 2026 caused humanity to outlaw speech, accidentally insult an alien fleet with eyebrows, and get Earth punted out of the galaxy."
+      },
+      spoon: {
+        startTitle: "You left one unwashed spoon 'soaking' in 2026.",
+        startDesc: "A single drop of leftover curry and tap water begins an unstoppable biological chain reaction.",
+        events: [
+          { year: 2036, tag: "BIOLOGY", title: "Sink Mold Achieves College-Level Math", desc: "After 10 years of undisturbed soaking, the bacterial colony on your spoon solves calculus and starts charging you rent." },
+          { year: 2052, tag: "ECONOMICS", title: "Mold Coin Crashes Global Markets", desc: "The Sink Colony launches a cryptocurrency backed by dish soap. Wall Street collapses overnight." },
+          { year: 2075, tag: "ARCHITECTURE", title: "Oceans Replaced With Dishwater", desc: "To expand their habitat, the Spoon Empire converts the Pacific Ocean into lukewarm soapy water." },
+          { year: 2104, tag: "PHYSICS", title: "Earth Becomes Frictionless", desc: "Giant soap bubbles lift entire continents off the tectonic plates. Cities slide around like air-hockey pucks." },
+          { year: 2130, tag: "FINAL SLIP", title: "Planet Slips Out of Orbit", desc: "Lubricated by ultra-concentrated dish soap, Earth literally slips out of the Sun's gravitational pull and shoots into the void." }
+        ],
+        ending: "Refusing to wash one spoon in 2026 bred sentient dish-soap mold that lubricated the entire planet until Earth slipped out of the solar system."
+      },
+      beetle: {
+        startTitle: "You poked a glowing blue beetle in 2026.",
+        startDesc: "It let out a tiny high-pitched squeak and flew straight into a fiber-optic junction box.",
+        events: [
+          { year: 2036, tag: "CYBERNETICS", title: "The Internet Develops Hiccups", desc: "The beetle's radioactive static fuses into global servers. Every 12 seconds, all screens worldwide flash a picture of a capybara." },
+          { year: 2054, tag: "RELIGION", title: "The Church of the Loading Spinner", desc: "Humanity begins worshipping the buffering circle as a sacred symbol of patience and cosmic truth." },
+          { year: 2080, tag: "SIMULATION", title: "Reality Frame Rate Drops to 14 FPS", desc: "The beetle's glitch spreads from Wi-Fi into actual physics. Falling objects now lag mid-air before hitting the ground." },
+          { year: 2110, tag: "SYSTEM ERROR", title: "Gravity.exe Has Stopped Working", desc: "Earth's physics engine throws a fatal runtime exception. Oceans float into the sky in low-poly cubes." },
+          { year: 2145, tag: "ALT + F4", title: "Universe Server Admin Kicks Earth", desc: "Annoyed by Earth lagging the entire Milky Way server, the cosmic admin right-clicks Earth and hits 'Yeet to Trash.'" }
+        ],
+        ending: "Poking one glowing beetle in 2026 corrupted Earth's physics engine to 14 FPS until the universe server admin kicked the whole planet."
+      }
+    };
+
+    let selectedKey = null;
+    let stepIndex = 0;
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+
+    function playImpactSound(chaosRatio) {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = chaosRatio > 0.6 ? 'sawtooth' : 'triangle';
+      const startFreq = 180 - chaosRatio * 60;
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.35);
+
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.4);
+    }
+
+    function scrambleText(el, finalText) {
+      const chars = '!<>-_\\/[]{}—=+*^?#';
+      let frame = 0;
+      clearInterval(el._scrambleTimer);
+      el._scrambleTimer = setInterval(() => {
+        el.textContent = finalText
+          .split('')
+          .map((c, i) => (c === ' ' || i < frame / 1.5) ? finalText[i] : chars[Math.floor(Math.random() * chars.length)])
+          .join('');
+        frame++;
+        if (frame > finalText.length * 1.5) {
+          el.textContent = finalText;
+          clearInterval(el._scrambleTimer);
+        }
+      }, 18);
+    }
+
+    const fxCanvas = document.getElementById('fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let sparks = [];
+
+    function resizeFX() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeFX);
+    resizeFX();
+
+    function spawnSparks(x, y) {
+      const inkPalette = ['#1d4ed8', '#dc2626', '#facc15', '#1e293b'];
+      for (let i = 0; i < 30; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 2 + Math.random() * 9;
+        sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: inkPalette[i % inkPalette.length], alpha: 1, size: 4 + Math.random() * 4 });
+      }
+    }
+
+    function loopFX() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vy += 0.25;
+        s.alpha -= 0.025;
+        if (s.alpha <= 0) { sparks.splice(i, 1); continue; }
+        fxCtx.globalAlpha = s.alpha;
+        fxCtx.fillStyle = s.color;
+        fxCtx.fillRect(s.x, s.y, s.size, s.size);
+      }
+      fxCtx.globalAlpha = 1;
+      requestAnimationFrame(loopFX);
+    }
+    loopFX();
+
+    function shakeCard() {
+      const card = document.getElementById('news-card');
+      card.style.transform = `translate(${(Math.random() - 0.5) * 14}px, ${(Math.random() - 0.5) * 14}px) rotate(${(Math.random() - 0.5) * 2.5}deg)`;
+      setTimeout(() => { card.style.transform = 'translate(0,0) rotate(0deg)'; }, 120);
+    }
+
+    function startTimeline(key) {
+      selectedKey = key;
+      stepIndex = 0;
+      const data = timelines[key];
+
+      document.getElementById('setup-screen').style.display = 'none';
+      document.getElementById('timeline-screen').style.display = 'flex';
+      document.getElementById('history-feed').innerHTML = '';
+
+      document.getElementById('yearText').textContent = '2026 AD';
+      document.getElementById('news-year').textContent = '2026 AD';
+      document.getElementById('news-tag').textContent = 'INITIAL TRIGGER • ZERO HOUR';
+      scrambleText(document.getElementById('headline'), data.startTitle);
+      document.getElementById('substory').textContent = data.startDesc;
+
+      document.getElementById('chaosText').textContent = '5%';
+      document.getElementById('chaos-fill').style.width = '5%';
+      document.getElementById('btn-label').textContent = 'Flap Wings (+10 Years)';
+      playImpactSound(0.05);
+    }
+
+    function advanceTimeline() {
+      const data = timelines[selectedKey];
+      const totalSteps = data.events.length;
+
+      const currentYear = document.getElementById('news-year').textContent;
+      const currentHead = document.getElementById('headline').textContent;
+      const item = document.createElement('div');
+      item.className = 'history-item';
+      item.innerHTML = `<span>${currentHead}</span><strong>${currentYear}</strong>`;
+      document.getElementById('history-feed').prepend(item);
+
+      const btnRect = document.getElementById('flap-btn').getBoundingClientRect();
+      spawnSparks(btnRect.left + btnRect.width / 2, btnRect.top + btnRect.height / 2);
+
+      if (stepIndex >= totalSteps) {
+        playImpactSound(1);
+        document.getElementById('final-summary').textContent = data.ending;
+        document.getElementById('end-modal').style.display = 'flex';
+        return;
+      }
+
+      const ev = data.events[stepIndex];
+      stepIndex++;
+      const chaosPct = Math.round((stepIndex / totalSteps) * 100);
+
+      document.getElementById('yearText').textContent = `${ev.year} AD`;
+      document.getElementById('news-year').textContent = `${ev.year} AD`;
+      document.getElementById('news-tag').textContent = ev.tag;
+      scrambleText(document.getElementById('headline'), ev.title);
+      document.getElementById('substory').textContent = ev.desc;
+
+      document.getElementById('chaosText').textContent = `${chaosPct}%`;
+      document.getElementById('chaos-fill').style.width = `${chaosPct}%`;
+
+      if (stepIndex === totalSteps) {
+        document.getElementById('btn-label').textContent = '⚠️ TRIGGER FINAL CONSEQUENCE';
+      } else {
+        document.getElementById('btn-label').textContent = 'Flap Wings (+15 Years)';
+      }
+
+      shakeCard();
+      playImpactSound(chaosPct / 100);
+    }
+
+    function resetTimeline() {
+      document.getElementById('end-modal').style.display = 'none';
+      document.getElementById('timeline-screen').style.display = 'none';
+      document.getElementById('setup-screen').style.display = 'block';
+      document.getElementById('chaosText').textContent = '0%';
+      document.getElementById('chaos-fill').style.width = '0%';
+      document.getElementById('yearText').textContent = '2026 AD';
+    }
+  </script>
+</body>
+</html>

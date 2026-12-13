@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Indestructible Nokia 3310 — Caviar Studios</title>
+  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #fcfaf2;
+      --ink: #1e293b;
+      --blue-pen: #1d4ed8;
+      --red-pen: #dc2626;
+      --highlighter: #fef08a;
+      --sticky: #fef9c3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Patrick Hand', cursive, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      background: #fffef9;
+      border-bottom: 2.5px solid var(--ink);
+      z-index: 20;
+    }
+
+    .back {
+      color: var(--ink);
+      text-decoration: none;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 6px 14px;
+      border: 2px solid var(--ink);
+      border-radius: 12px 4px 10px 6px;
+      background: var(--sticky);
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.96rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill {
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      padding: 4px 13px;
+      border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+      font-weight: 700;
+      box-shadow: 2px 2px 0px var(--ink);
+    }
+
+    .pill strong.green { color: #15803d; }
+    .pill strong.blue { color: var(--blue-pen); }
+    .pill strong.red { color: var(--red-pen); }
+
+    .btn-sketch {
+      background: var(--highlighter);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      padding: 5px 13px;
+      border-radius: 10px 18px 12px 16px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+    .btn-sketch:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0px var(--ink); }
+
+    #game-canvas {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    #game-canvas:active { cursor: grabbing; }
+
+    #report-card {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.7) rotate(-2deg);
+      background: var(--sticky);
+      border: 3px solid var(--ink);
+      border-radius: 18px 6px 20px 8px;
+      padding: 22px 28px;
+      box-shadow: 10px 10px 0px var(--ink);
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      z-index: 30;
+      max-width: 90vw;
+      width: 390px;
+    }
+
+    #report-card.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1) rotate(-1.5deg);
+    }
+
+    #report-card h2 {
+      font-family: 'Architects Daughter', cursive;
+      font-size: 1.65rem;
+      color: var(--red-pen);
+      margin-bottom: 10px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 14px 0 18px;
+      text-align: left;
+    }
+
+    .stat-box {
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      border-radius: 10px 4px 8px 4px;
+      padding: 8px 10px;
+    }
+
+    .stat-box span { display: block; font-size: 0.8rem; color: #475569; }
+    .stat-box strong { font-family: 'Architects Daughter', cursive; font-size: 1.05rem; color: var(--ink); }
+
+    #report-card button {
+      background: #bbf7d0;
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      padding: 10px 24px;
+      border-radius: 12px 6px 14px 8px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      box-shadow: 4px 4px 0px var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="index.html" class="back">← Notebook</a>
+    <div class="hud">
+      <div class="pill">Nokia HP: <strong class="green">100%</strong></div>
+      <div class="pill">Altitude: <strong class="blue" id="altText">0 m</strong></div>
+      <div class="pill">Speed: <strong id="spdText">0 km/h</strong></div>
+      <div class="pill">Record: <strong class="red" id="bestText">0 m</strong></div>
+      <button class="btn-sketch" onclick="resetLaunch()">↺ Reset Pad</button>
+    </div>
+  </header>
+
+  <canvas id="game-canvas"></canvas>
+
+  <div id="report-card">
+    <h2 id="repTitle">CRATER FORMED!</h2>
+    <p style="font-size: 1.05rem; color: #334155;">The 3310 survived reentry without a single scratch.</p>
+    <div class="stat-grid">
+      <div class="stat-box"><span>Peak Altitude</span><strong id="repAlt">0 km</strong></div>
+      <div class="stat-box"><span>Impact Speed</span><strong id="repSpeed">0 km/h</strong></div>
+      <div class="stat-box"><span>Kinetic Energy</span><strong id="repTNT">0 Tons TNT</strong></div>
+      <div class="stat-box"><span>Nokia Damage</span><strong style="color:#15803d;">0.00% (Mint)</strong></div>
+    </div>
+    <button onclick="resetLaunch()">Launch Again 🚀</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    const altText = document.getElementById('altText');
+    const spdText = document.getElementById('spdText');
+    const bestText = document.getElementById('bestText');
+    const reportCard = document.getElementById('report-card');
+
+    let W = 0, H = 0;
+    let bestAltitudeMeters = 0;
+
+    const phone = {
+      x: 0,
+      alt: 0,
+      vy: 0,
+      vx: 0,
+      angle: 0,
+      omega: 0,
+      state: 'ready', // 'ready' | 'flying' | 'impacted'
+      peakAlt: 0,
+      maxFallSpeed: 0
+    };
+
+    let swipe = { active: false, startX: 0, startY: 0, currX: 0, currY: 0, startTime: 0 };
+
+    let craters = [];
+    let flames = [];
+    let debris = [];
+    let skyObjects = [];
+    let stars = [];
+    let shakeTime = 0, shakeMag = 0;
+
+    // --- WEB AUDIO ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx, noiseBuf;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new AudioCtx();
+        const len = audioCtx.sampleRate * 0.25;
+        noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playWhoosh(power) {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(420 + power * 4, now + 0.35);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.4);
+    }
+
+    function playMegaImpact() {
+      initAudio();
+      const now = audioCtx.currentTime;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(28, now + 0.55);
+      gain.gain.setValueAtTime(0.55, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.62);
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuf;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1100;
+      const nGain = audioCtx.createGain();
+      nGain.gain.setValueAtTime(0.6, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(audioCtx.destination);
+      noise.start(now);
+      noise.stop(now + 0.25);
+    }
+
+    function buildWorldObjects() {
+      skyObjects = [];
+      // 1. Fluffy Clouds & Birds (200m to 4,500m)
+      for (let i = 0; i < 16; i++) {
+        skyObjects.push({
+          type: 'cloud',
+          alt: 220 + i * 280 + Math.random() * 120,
+          xRatio: 0.1 + Math.random() * 0.8,
+          scale: 0.8 + Math.random() * 0.6,
+          vx: (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 12)
+        });
+      }
+      // 2. Commercial Airplanes (3,000m to 12,000m)
+      for (let i = 0; i < 4; i++) {
+        skyObjects.push({
+          type: 'plane',
+          alt: 3200 + i * 2400,
+          xRatio: Math.random(),
+          vx: (i % 2 === 0 ? 1 : -1) * 55
+        });
+      }
+      // 3. UFOs & Aliens (45,000m to 140,000m)
+      for (let i = 0; i < 5; i++) {
+        skyObjects.push({
+          type: 'ufo',
+          alt: 45000 + i * 22000,
+          xRatio: 0.15 + Math.random() * 0.7,
+          vx: (i % 2 === 0 ? 1 : -1) * 40
+        });
+      }
+      // 4. Planets, Blazing Sun & Spiral Galaxies (160,000m to 3,000,000m+)
+      skyObjects.push({ type: 'moon',   alt: 180000,  xRatio: 0.75, vx: 0 });
+      skyObjects.push({ type: 'planet', alt: 340000,  xRatio: 0.25, vx: 0, color: '#fb923c', ring: true });
+      skyObjects.push({ type: 'sun',    alt: 620000,  xRatio: 0.72, vx: 0 });
+      skyObjects.push({ type: 'planet', alt: 980000,  xRatio: 0.28, vx: 0, color: '#38bdf8', ring: false });
+      skyObjects.push({ type: 'galaxy', alt: 1450000, xRatio: 0.65, vx: 0 });
+      skyObjects.push({ type: 'galaxy', alt: 2200000, xRatio: 0.30, vx: 0 });
+    }
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight - document.querySelector('header').offsetHeight;
+      phone.x = W / 2;
+
+      stars = Array.from({ length: 95 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 1 + Math.random() * 2.2
+      }));
+
+      if (skyObjects.length === 0) buildWorldObjects();
+    }
+
+    function formatAlt(meters) {
+      if (meters < 1000) return `${Math.round(meters)} m`;
+      if (meters < 1000000) return `${(meters / 1000).toFixed(1)} km`;
+      return `${(meters / 1000).toLocaleString(undefined, { maximumFractionDigits: 0 })} km`;
+    }
+
+    // --- SWIPE UP / SLINGSHOT INPUT ---
+    canvas.addEventListener('pointerdown', e => {
+      if (phone.state !== 'ready') return;
+      initAudio();
+      const rect = canvas.getBoundingClientRect();
+      swipe.active = true;
+      swipe.startX = swipe.currX = e.clientX - rect.left;
+      swipe.startY = swipe.currY = e.clientY - rect.top;
+      swipe.startTime = performance.now();
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (!swipe.active) return;
+      const rect = canvas.getBoundingClientRect();
+      swipe.currX = e.clientX - rect.left;
+      swipe.currY = e.clientY - rect.top;
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!swipe.active) return;
+      swipe.active = false;
+
+      const dy = swipe.startY - swipe.currY;
+      const dx = swipe.currX - swipe.startX;
+      const dt = Math.max(0.06, (performance.now() - swipe.startTime) / 1000);
+
+      let launchPower = 0;
+      if (dy > 25) {
+        const swipeSpeed = dy / dt;
+        launchPower = Math.min(28000, Math.pow(swipeSpeed * 0.22, 1.55));
+      } else if (dy < -25) {
+        launchPower = Math.min(28000, Math.pow(Math.abs(dy) * 1.4, 1.55));
+      }
+
+      if (launchPower > 60) {
+        phone.state = 'flying';
+        phone.vy = launchPower;
+        phone.vx = Math.max(-180, Math.min(180, dx * 0.6));
+        phone.omega = (Math.random() > 0.5 ? 1 : -1) * Math.min(0.35, launchPower * 0.00015);
+        phone.peakAlt = 0;
+        phone.maxFallSpeed = 0;
+        playWhoosh(Math.min(100, launchPower / 100));
+      }
+    });
+
+    function resetLaunch() {
+      reportCard.classList.remove('show');
+      phone.state = 'ready';
+      phone.alt = 0;
+      phone.vy = 0;
+      phone.vx = 0;
+      phone.angle = 0;
+      phone.omega = 0;
+      phone.x = W / 2;
+      flames = [];
+      altText.textContent = '0 m';
+      spdText.textContent = '0 km/h';
+    }
+
+    // --- DOODLE SCENERY RENDERERS ---
+    function drawDoodleCloud(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(-25, 5, 18, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.arc(-5, -8, 24, Math.PI, Math.PI * 2);
+      ctx.arc(22, 2, 19, Math.PI * 1.5, Math.PI * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawDoodlePlane(x, y, dir) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (dir < 0) ctx.scale(-1, 1);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.2;
+      // Fuselage
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Tail & Wing
+      ctx.beginPath();
+      ctx.moveTo(-26, -4);
+      ctx.lineTo(-34, -18);
+      ctx.lineTo(-18, -4);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4, 2);
+      ctx.lineTo(-10, 16);
+      ctx.lineTo(-16, 2);
+      ctx.fillStyle = '#3b82f6';
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawDoodleUFO(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      // Glass dome with little green alien
+      ctx.fillStyle = '#bae6fd';
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -6, 16, Math.PI, 0);
+      ctx.fill();
+      ctx.stroke();
+      // Alien head
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(0, -10, 7, 0, Math.PI * 2);
+      ctx.fill();
+      // Saucer disc
+      ctx.fillStyle = '#c084fc';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 36, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Blinking lights
+      ctx.fillStyle = '#fef08a';
+      [-20, 0, 20].forEach(lx => {
+        ctx.beginPath();
+        ctx.arc(lx, 1, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function drawDoodlePlanet(x, y, color, hasRing) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (hasRing) {
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 58, 14, -0.25, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawDoodleSun(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 56, Math.sin(a) * 56);
+        ctx.lineTo(Math.cos(a) * 76, Math.sin(a) * 76);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawDoodleGalaxy(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 2.5;
+      for (let arm = 0; arm < 2; arm++) {
+        ctx.beginPath();
+        for (let t = 0; t < 24; t++) {
+          const r = t * 2.4;
+          const a = t * 0.35 + arm * Math.PI;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r * 0.55;
+          if (t === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // --- DRAW HAND-DRAWN NOKIA 3310 ---
+    function drawNokia(sx, sy, angle, isReentry) {
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      // Reentry Plasma Cone (Only when falling through atmosphere < 100 km!)
+      if (isReentry) {
+        ctx.save();
+        const flicker = 0.88 + Math.random() * 0.32;
+        ctx.beginPath();
+        ctx.moveTo(-44 * flicker, 14);
+        ctx.quadraticCurveTo(0, 78 * flicker, 44 * flicker, 14);
+        ctx.lineTo(26, -70 * flicker);
+        ctx.lineTo(0, -45 * flicker);
+        ctx.lineTo(-26, -70 * flicker);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.82)';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#dc2626';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.rotate(angle);
+      const w = 58, h = 122;
+      const hw = w / 2, hh = h / 2;
+
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.25)';
+      ctx.beginPath();
+      ctx.roundRect(-hw + 4, -hh + 5, w, h, 18);
+      ctx.fill();
+
+      ctx.fillStyle = '#1e3a8a';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh, w, h, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(-hw + 6, -hh + 10, w - 12, h - 18, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#a3e635';
+      ctx.fillRect(-hw + 11, -hh + 18, w - 22, 32);
+      ctx.strokeRect(-hw + 11, -hh + 18, w - 22, 32);
+
+      ctx.fillStyle = '#1a2e05';
+      ctx.font = 'bold 8px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('NOKIA', 0, -hh + 28);
+      ctx.fillText('100% HP', 0, -hh + 42);
+
+      ctx.fillStyle = '#ffffff';
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 3; c++) {
+          ctx.fillRect(-16 + c * 12, -hh + 62 + r * 11, 9, 6);
+          ctx.strokeRect(-16 + c * 12, -hh + 62 + r * 11, 9, 6);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // --- MAIN SIMULATION & RENDER ---
+    let lastTime = performance.now();
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const groundScreenY = H - 76;
+
+      if (phone.state === 'flying') {
+        // Ascending vs Descending Gravity:
+        // Going up feels smooth; coming down accelerates violently fast!
+        if (phone.vy > 0) {
+          const upGrav = 480 + phone.alt * 0.00065;
+          phone.vy -= upGrav * dt;
+        } else {
+          // Hyper-gravity slam on the way down so it rockets into the Earth!
+          const downGrav = 2600 + phone.alt * 0.0045;
+          phone.vy -= downGrav * dt;
+        }
+
+        phone.alt += phone.vy * dt;
+        phone.x += phone.vx * dt;
+        phone.angle += phone.omega;
+
+        if (phone.x < 50) { phone.x = 50; phone.vx *= -0.7; }
+        if (phone.x > W - 50) { phone.x = W - 50; phone.vx *= -0.7; }
+
+        if (phone.alt > phone.peakAlt) phone.peakAlt = phone.alt;
+        if (phone.alt > bestAltitudeMeters) {
+          bestAltitudeMeters = phone.alt;
+          bestText.textContent = formatAlt(bestAltitudeMeters);
+        }
+        if (phone.vy < 0 && Math.abs(phone.vy) > phone.maxFallSpeed) {
+          phone.maxFallSpeed = Math.abs(phone.vy);
+        }
+
+        // Compute current screen Y of the phone FIRST so flame particles spawn right on it!
+        let currentPhoneScreenY = groundScreenY - 60 - phone.alt * 0.45;
+        if (currentPhoneScreenY < H * 0.45) currentPhoneScreenY = H * 0.45;
+
+        // Reentry fire ONLY inside Earth's atmosphere (below 100,000 m) when falling fast!
+        const inAtmosphere = phone.alt > 20 && phone.alt < 100000;
+        const isReentry = inAtmosphere && phone.vy < -450;
+
+        if (isReentry) {
+          for (let k = 0; k < 2; k++) {
+            flames.push({
+              x: phone.x + (Math.random() - 0.5) * 38,
+              y: currentPhoneScreenY + 18,
+              vx: (Math.random() - 0.5) * 80,
+              vy: -180 - Math.random() * 200,
+              size: 5 + Math.random() * 6,
+              color: Math.random() > 0.4 ? '#f97316' : '#fef08a',
+              alpha: 1
+            });
+          }
+        }
+
+        // Ground Impact!
+        if (phone.alt <= 0) {
+          phone.alt = 0;
+          phone.state = 'impacted';
+          phone.angle = Math.PI * 0.48;
+          const impactVel = phone.maxFallSpeed;
+          phone.vy = 0;
+
+          playMegaImpact();
+          shakeTime = 26;
+          shakeMag = Math.min(24, 7 + impactVel * 0.0025);
+
+          const craterRadius = Math.min(W * 0.42, Math.max(45, Math.sqrt(phone.peakAlt) * 0.35));
+          craters.push({ x: phone.x, r: craterRadius });
+
+          for (let i = 0; i < 45; i++) {
+            const a = -Math.PI + Math.random() * Math.PI;
+            const spd = 140 + Math.random() * 520;
+            debris.push({
+              x: phone.x + (Math.random() - 0.5) * craterRadius,
+              y: groundScreenY,
+              vx: Math.cos(a) * spd,
+              vy: Math.sin(a) * spd,
+              size: 5 + Math.random() * 8,
+              rot: Math.random() * 6,
+              vrot: (Math.random() - 0.5) * 8,
+              alpha: 1
+            });
+          }
+
+          const kmh = Math.round(impactVel * 3.6);
+          const megatons = (phone.peakAlt * 0.00042).toFixed(2);
+          document.getElementById('repTitle').textContent =
+            phone.peakAlt > 100000 ? '🌌 ORBITAL EXTINCTION!' :
+            phone.peakAlt > 10000 ? '💥 TECTONIC CRATER!' : '🔨 SIDEWALK OBLITERATED!';
+          document.getElementById('repAlt').textContent = formatAlt(phone.peakAlt);
+          document.getElementById('repSpeed').textContent = `${kmh.toLocaleString()} km/h`;
+          document.getElementById('repTNT').textContent = `${megatons} Megatons`;
+
+          setTimeout(() => reportCard.classList.add('show'), 400);
+        }
+      }
+
+      altText.textContent = formatAlt(phone.alt);
+      spdText.textContent = `${Math.round(Math.abs(phone.vy) * 3.6).toLocaleString()} km/h`;
+
+      // --- BACKGROUND TRANSITION ---
+      const spaceRatio = Math.min(1, phone.alt / 100000);
+
+      if (spaceRatio < 0.98) {
+        ctx.fillStyle = '#fcfaf2';
+        ctx.fillRect(0, 0, W, H);
+      }
+      if (spaceRatio > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = spaceRatio;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
+      // Scrolling Notebook Lines
+      const scrollOffset = (phone.alt * 0.4) % 32;
+      ctx.strokeStyle = spaceRatio > 0.5 ? 'rgba(56, 189, 248, 0.16)' : '#d4e4f7';
+      ctx.lineWidth = 1;
+      for (let y = scrollOffset; y < H; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      // Red Margin Line
+      const marginX = W < 600 ? 30 : 62;
+      ctx.strokeStyle = spaceRatio > 0.5 ? 'rgba(248, 113, 113, 0.35)' : '#f28b82';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(marginX, 0);
+      ctx.lineTo(marginX, H);
+      ctx.stroke();
+
+      // Stars in Space
+      if (spaceRatio > 0.15) {
+        ctx.save();
+        ctx.globalAlpha = spaceRatio;
+        ctx.fillStyle = '#fef08a';
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          const sy = (s.y + phone.alt * 0.08) % H;
+          ctx.beginPath();
+          ctx.arc(s.x, sy, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      ctx.save();
+      if (shakeTime > 0) {
+        shakeTime--;
+        ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
+      }
+
+      // --- RENDER SKY & SPACE DOODLE OBJECTS ---
+      // Use logarithmic/adaptive altitude mapping so objects appear frequently at all heights
+      for (let i = 0; i < skyObjects.length; i++) {
+        const obj = skyObjects[i];
+        if (obj.vx) {
+          obj.xRatio += (obj.vx * dt) / W;
+          if (obj.xRatio > 1.1) obj.xRatio = -0.1;
+          if (obj.xRatio < -0.1) obj.xRatio = 1.1;
+        }
+
+        // Scale altitude compression at extreme space heights so planets/galaxies pass smoothly
+        const scaleFactor = obj.alt > 20000 ? 0.012 : 0.35;
+        const diffMeters = obj.alt - phone.alt;
+        const screenY = (groundScreenY - 60) - diffMeters * scaleFactor;
+
+        if (screenY > -120 && screenY < H + 120) {
+          const ox = obj.xRatio * W;
+          if (obj.type === 'cloud') drawDoodleCloud(ox, screenY, obj.scale);
+          else if (obj.type === 'plane') drawDoodlePlane(ox, screenY, Math.sign(obj.vx));
+          else if (obj.type === 'ufo') drawDoodleUFO(ox, screenY);
+          else if (obj.type === 'moon') drawDoodlePlanet(ox, screenY, '#e2e8f0', false);
+          else if (obj.type === 'planet') drawDoodlePlanet(ox, screenY, obj.color, obj.ring);
+          else if (obj.type === 'sun') drawDoodleSun(ox, screenY);
+          else if (obj.type === 'galaxy') drawDoodleGalaxy(ox, screenY);
+        }
+      }
+
+      // --- HILLS, MOUNTAINS & GROUND ---
+      const groundOffset = phone.alt * 0.45;
+      const visibleGroundY = groundScreenY + groundOffset;
+
+      if (visibleGroundY < H + 220) {
+        // Distant Sketchy Blue Mountains
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, visibleGroundY);
+        ctx.lineTo(W * 0.18, visibleGroundY - 115);
+        ctx.lineTo(W * 0.36, visibleGroundY - 35);
+        ctx.lineTo(W * 0.62, visibleGroundY - 145);
+        ctx.lineTo(W * 0.85, visibleGroundY - 40);
+        ctx.lineTo(W, visibleGroundY - 95);
+        ctx.lineTo(W, visibleGroundY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Foreground Rolling Green Doodle Hills
+        ctx.fillStyle = '#bbf7d0';
+        ctx.beginPath();
+        ctx.moveTo(0, visibleGroundY);
+        ctx.quadraticCurveTo(W * 0.25, visibleGroundY - 65, W * 0.52, visibleGroundY);
+        ctx.quadraticCurveTo(W * 0.78, visibleGroundY - 55, W, visibleGroundY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Ground Crust
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(0, visibleGroundY, W, H - visibleGroundY + 120);
+
+        // Impact Craters
+        for (let i = 0; i < craters.length; i++) {
+          const cr = craters[i];
+          ctx.fillStyle = '#fcfaf2';
+          ctx.beginPath();
+          ctx.arc(cr.x, visibleGroundY, cr.r, 0, Math.PI);
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#1e293b';
+          ctx.stroke();
+        }
+
+        // Ground Surface Line
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, visibleGroundY);
+        ctx.lineTo(W, visibleGroundY);
+        ctx.stroke();
+      }
+
+      // Compute Nokia Screen Y
+      let phoneScreenY = groundScreenY - 60 - phone.alt * 0.45;
+      if (phoneScreenY < H * 0.45) phoneScreenY = H * 0.45;
+      if (phone.state === 'impacted') phoneScreenY = visibleGroundY - 22;
+
+      // Speed Wind Lines when plummeting super fast!
+      if (phone.state === 'flying' && phone.vy < -900) {
+        ctx.save();
+        ctx.strokeStyle = spaceRatio > 0.5 ? 'rgba(255,255,255,0.28)' : 'rgba(30,41,59,0.22)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 10; i++) {
+          const lx = ((i * 137 + now * 0.2) % W);
+          const ly = ((now * 1.8 + i * 97) % H);
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(lx, ly + 65);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Swipe-Up Prompt
+      if (phone.state === 'ready') {
+        if (swipe.active) {
+          ctx.save();
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = 3.5;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(swipe.startX, swipe.startY);
+          ctx.lineTo(swipe.currX, swipe.currY);
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          const bob = Math.sin(now * 0.006) * 8;
+          ctx.font = 'bold 20px "Architects Daughter", cursive, sans-serif';
+          ctx.fillStyle = '#1d4ed8';
+          ctx.textAlign = 'center';
+          ctx.fillText('⬆️ SWIPE UP HARD TO LAUNCH INTO SPACE! ⬆️', W / 2, phoneScreenY - 95 + bob);
+        }
+      }
+
+      // Flame Particles
+      for (let i = flames.length - 1; i >= 0; i--) {
+        const f = flames[i];
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.alpha -= 2.2 * dt;
+        if (f.alpha <= 0) { flames.splice(i, 1); continue; }
+        ctx.globalAlpha = f.alpha;
+        ctx.fillStyle = f.color;
+        ctx.fillRect(f.x, f.y, f.size, f.size);
+      }
+      ctx.globalAlpha = 1;
+
+      const isReentry = phone.state === 'flying' && phone.alt > 20 && phone.alt < 100000 && phone.vy < -450;
+      drawNokia(phone.x, phoneScreenY, phone.angle, isReentry);
+
+      // Ground Rubble Debris
+      for (let i = debris.length - 1; i >= 0; i--) {
+        const d = debris[i];
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.vy += 850 * dt;
+        d.rot += d.vrot * dt;
+        d.alpha -= 0.9 * dt;
+        if (d.alpha <= 0) { debris.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = d.alpha;
+        ctx.translate(d.x, d.y);
+        ctx.rotate(d.rot);
+        ctx.fillStyle = '#fde68a';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(-d.size / 2, -d.size / 2, d.size, d.size);
+        ctx.strokeRect(-d.size / 2, -d.size / 2, d.size, d.size);
+        ctx.restore();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Perfect Toast — Caviar Studios</title>
+  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #fcfaf2;
+      --line: #d4e4f7;
+      --margin: #f28b82;
+      --ink: #1e293b;
+      --blue-pen: #1d4ed8;
+      --red-pen: #dc2626;
+      --highlighter: #fef08a;
+      --sticky: #fef9c3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(90deg, transparent 58px, var(--margin) 58px, var(--margin) 60px, transparent 60px),
+        repeating-linear-gradient(transparent, transparent 31px, var(--line) 31px, var(--line) 32px);
+      color: var(--ink);
+      font-family: 'Patrick Hand', cursive, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      background: #fffef9;
+      border-bottom: 2.5px solid var(--ink);
+      z-index: 20;
+    }
+
+    .back {
+      color: var(--ink);
+      text-decoration: none;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 6px 14px;
+      border: 2px solid var(--ink);
+      border-radius: 12px 4px 10px 6px;
+      background: var(--sticky);
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.98rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill {
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      padding: 4px 13px;
+      border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+      font-weight: 700;
+      box-shadow: 2px 2px 0px var(--ink);
+    }
+
+    .pill strong.gold { color: #d97706; }
+    .pill strong.red { color: var(--red-pen); }
+
+    #game-canvas {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    #verdict-card {
+      position: fixed;
+      top: 46%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.7) rotate(-2deg);
+      background: var(--sticky);
+      border: 3px solid var(--ink);
+      border-radius: 18px 6px 20px 8px;
+      padding: 20px 28px;
+      box-shadow: 10px 10px 0px var(--ink);
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      z-index: 30;
+      width: 350px;
+      max-width: 90vw;
+    }
+
+    #verdict-card.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1) rotate(-1.5deg);
+    }
+
+    #verdict-card h2 {
+      font-family: 'Architects Daughter', cursive;
+      font-size: 1.75rem;
+      margin-bottom: 6px;
+    }
+
+    #verdict-card p {
+      font-size: 1.12rem;
+      color: #334155;
+      margin-bottom: 16px;
+    }
+
+    #verdict-card button {
+      background: #bbf7d0;
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      padding: 9px 24px;
+      border-radius: 12px 6px 14px 8px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      box-shadow: 4px 4px 0px var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="index.html" class="back">← Notebook</a>
+    <div class="hud">
+      <div class="pill">Round: <strong id="roundText">1</strong></div>
+      <div class="pill">Streak: <strong class="gold" id="streakText">0</strong></div>
+      <div class="pill">Best Streak: <strong class="red" id="bestText">0</strong></div>
+    </div>
+  </header>
+
+  <canvas id="game-canvas"></canvas>
+
+  <div id="verdict-card">
+    <h2 id="vTitle">GOLDEN CRUNCH!</h2>
+    <p id="vDesc">Frame-perfect eject!</p>
+    <button onclick="nextSlice()">Next Slice 🍞</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const roundText = document.getElementById('roundText');
+    const streakText = document.getElementById('streakText');
+    const bestText = document.getElementById('bestText');
+    const verdictCard = document.getElementById('verdict-card');
+
+    let W = 0, H = 0;
+    let round = 1;
+    let streak = 0;
+    let bestStreak = 0;
+
+    // Rotating Circle Skill-Check State
+    const wheel = {
+      state: 'spinning', // 'spinning' | 'popped'
+      angle: 0,          // current needle angle in radians (0 to 2*PI)
+      speed: 4.4,        // radians per second
+      dir: 1,
+      targetStart: 0,    // sweet spot start angle
+      targetSize: 0.72,  // sweet spot arc width in radians
+      toastHeat: 82,     // visual browning of ejected bread
+      yOffset: 62,       // starts submerged inside toaster while spinning
+      vy: 0,
+      breadAngle: 0,
+      omega: 0,
+      leverY: 1
+    };
+
+    let smoke = [];
+    let crumbs = [];
+    let tingRings = [];
+    let shakeTime = 0, shakeMag = 0;
+
+    // --- PROCEDURAL WEB AUDIO (METALLIC TOASTER "TING!" + POP) ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playToasterTing(isSuccess) {
+      initAudio();
+      const now = audioCtx.currentTime;
+
+      // 1. Spring Lever Pop Clunk
+      const clunk = audioCtx.createOscillator();
+      const clunkGain = audioCtx.createGain();
+      clunk.type = 'triangle';
+      clunk.frequency.setValueAtTime(190, now);
+      clunk.frequency.exponentialRampToValueAtTime(55, now + 0.08);
+      clunkGain.gain.setValueAtTime(0.45, now);
+      clunkGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      clunk.connect(clunkGain);
+      clunkGain.connect(audioCtx.destination);
+      clunk.start(now);
+      clunk.stop(now + 0.1);
+
+      // 2. Classic Metallic Toaster Bell "TING!" (Inharmonic Bell Partials)
+      const partials = isSuccess ? [2460, 3910, 5840] : [920, 1340];
+      partials.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + 0.015);
+
+        const vol = isSuccess ? (0.34 / (idx + 1)) : (0.22 / (idx + 1));
+        const decay = isSuccess ? (0.95 - idx * 0.2) : 0.35;
+
+        gain.gain.setValueAtTime(0.001, now + 0.015);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.022);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.015 + decay);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + 0.015);
+        osc.stop(now + 0.02 + decay);
+      });
+    }
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight - document.querySelector('header').offsetHeight;
+    }
+
+    function setupRound() {
+      verdictCard.classList.remove('show');
+      wheel.state = 'spinning';
+      wheel.angle = Math.random() * Math.PI * 2;
+      wheel.dir = round % 2 === 0 ? -1 : 1;
+
+      // Fast rotating needle + shrinking sweet-spot zone
+      wheel.speed = 4.4 + (round - 1) * 0.75;
+      wheel.targetSize = Math.max(0.24, 0.78 - (round - 1) * 0.065);
+      wheel.targetStart = Math.random() * (Math.PI * 2 - wheel.targetSize);
+
+      wheel.yOffset = 62;
+      wheel.vy = 0;
+      wheel.breadAngle = 0;
+      wheel.omega = 0;
+      wheel.leverY = 1;
+      wheel.toastHeat = 82;
+      smoke = [];
+
+      roundText.textContent = round;
+      streakText.textContent = streak;
+    }
+
+    function normalizeAngle(a) {
+      const twoPi = Math.PI * 2;
+      return ((a % twoPi) + twoPi) % twoPi;
+    }
+
+    function angularDistance(a, targetMid) {
+      const twoPi = Math.PI * 2;
+      let diff = Math.abs(normalizeAngle(a) - normalizeAngle(targetMid));
+      if (diff > Math.PI) diff = twoPi - diff;
+      return diff;
+    }
+
+    // --- TAP / CLICK / SPACEBAR TO POP THE TOAST ---
+    function hitSkillCheck() {
+      if (wheel.state !== 'spinning') {
+        if (verdictCard.classList.contains('show')) nextSlice();
+        return;
+      }
+
+      wheel.state = 'popped';
+      const targetMid = wheel.targetStart + wheel.targetSize / 2;
+      const dist = angularDistance(wheel.angle, targetMid);
+      const halfZone = wheel.targetSize / 2;
+      const hitSuccess = dist <= halfZone + 0.04; // slight forgiving edge tolerance
+
+      playToasterTing(hitSuccess);
+
+      // Launch toast high out of the toaster!
+      wheel.vy = -820;
+      wheel.omega = (Math.random() - 0.5) * 9;
+      shakeTime = 12;
+      shakeMag = 9;
+
+      const cx = W / 2;
+      const toasterTopY = H * 0.76 - 148;
+
+      // Visual "TING!" shockwave rings around toaster
+      tingRings.push({ x: cx, y: toasterTopY - 10, r: 20, alpha: 1, success: hitSuccess });
+      tingRings.push({ x: cx, y: toasterTopY - 10, r: 6, alpha: 0.85, success: hitSuccess });
+
+      const vTitle = document.getElementById('vTitle');
+      const vDesc = document.getElementById('vDesc');
+
+      if (hitSuccess) {
+        const bullseye = dist <= halfZone * 0.35;
+        wheel.toastHeat = 82; // Golden perfection!
+        streak++;
+        if (streak > bestStreak) {
+          bestStreak = streak;
+          bestText.textContent = bestStreak;
+        }
+        round++;
+        vTitle.style.color = '#15803d';
+        vTitle.textContent = bullseye ? '👑 BULLSEYE TING!' : '✨ GOLDEN CRUNCH!';
+        vDesc.textContent = bullseye
+          ? `Dead center! Streak: ${streak} — Speeding up!`
+          : `Clean pop! Streak: ${streak} — Next slice spins faster!`;
+      } else {
+        // Missed! Randomly either raw white bread or pitch-black charcoal
+        const tooEarly = Math.random() > 0.5;
+        wheel.toastHeat = tooEarly ? 15 : 105;
+        streak = 0;
+        round = 1;
+        vTitle.style.color = tooEarly ? '#1d4ed8' : '#dc2626';
+        vTitle.textContent = tooEarly ? '🥶 RAW BREAD!' : '☢️ BURNT CHARCOAL!';
+        vDesc.textContent = tooEarly
+          ? 'Missed the zone — popped out completely raw!'
+          : 'Missed the zone — turned into a smoking ash brick!';
+
+        if (!tooEarly) {
+          for (let i = 0; i < 14; i++) {
+            smoke.push({
+              x: cx + (Math.random() - 0.5) * 80,
+              y: toasterTopY,
+              vx: (Math.random() - 0.5) * 50,
+              vy: -90 - Math.random() * 80,
+              r: 10 + Math.random() * 12,
+              alpha: 0.85
+            });
+          }
+        }
+      }
+
+      // Spawn crumbs
+      for (let i = 0; i < 28; i++) {
+        crumbs.push({
+          x: cx + (Math.random() - 0.5) * 90,
+          y: toasterTopY,
+          vx: (Math.random() - 0.5) * 320,
+          vy: -240 - Math.random() * 340,
+          size: 4 + Math.random() * 5,
+          color: hitSuccess ? '#d97706' : (wheel.toastHeat > 90 ? '#1e293b' : '#fde68a'),
+          alpha: 1
+        });
+      }
+
+      streakText.textContent = streak;
+      setTimeout(() => verdictCard.classList.add('show'), 460);
+    }
+
+    function nextSlice() {
+      setupRound();
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      hitSkillCheck();
+    });
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault();
+        hitSkillCheck();
+      }
+    });
+
+    // --- BREAD & TOASTER RENDERERS ---
+    function getBreadColors(heat) {
+      if (heat < 35) return { crust: '#c28840', crumb: '#fef3c7' };
+      if (heat <= 89) return { crust: '#78350f', crumb: '#d97706' };
+      return { crust: '#09090b', crumb: '#18181b' };
+    }
+
+    function drawBread(cx, cy, angle, heat) {
+      const colors = getBreadColors(heat);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+
+      const w = 134, h = 136;
+      function traceBreadPath() {
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.42, h * 0.45);
+        ctx.lineTo(-w * 0.44, -h * 0.08);
+        ctx.quadraticCurveTo(-w * 0.56, -h * 0.35, -w * 0.25, -h * 0.46);
+        ctx.quadraticCurveTo(0, -h * 0.52, w * 0.25, -h * 0.46);
+        ctx.quadraticCurveTo(w * 0.56, -h * 0.35, w * 0.44, -h * 0.08);
+        ctx.lineTo(w * 0.42, h * 0.45);
+        ctx.closePath();
+      }
+
+      traceBreadPath();
+      ctx.fillStyle = colors.crust;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#1e293b';
+      ctx.stroke();
+
+      ctx.save();
+      ctx.scale(0.86, 0.86);
+      traceBreadPath();
+      ctx.fillStyle = colors.crumb;
+      ctx.fill();
+      ctx.restore();
+
+      // Cute Sketch Face
+      ctx.fillStyle = heat > 90 ? '#ef4444' : '#1e293b';
+      ctx.strokeStyle = heat > 90 ? '#ef4444' : '#1e293b';
+      ctx.lineWidth = 2.5;
+
+      if (heat < 50) {
+        ctx.beginPath();
+        ctx.arc(-20, -4, 4, 0, Math.PI * 2);
+        ctx.arc(20, -4, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 8, 8, Math.PI, 0);
+        ctx.stroke();
+      } else if (heat <= 88) {
+        ctx.beginPath();
+        ctx.moveTo(-25, -8); ctx.lineTo(-16, -3); ctx.lineTo(-25, 2);
+        ctx.moveTo(25, -8); ctx.lineTo(16, -3); ctx.lineTo(25, 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 8, 12, 0, Math.PI);
+        ctx.stroke();
+      } else {
+        [-20, 20].forEach(ex => {
+          ctx.beginPath();
+          ctx.moveTo(ex - 5, -9); ctx.lineTo(ex + 5, 1);
+          ctx.moveTo(ex + 5, -9); ctx.lineTo(ex - 5, 1);
+          ctx.stroke();
+        });
+        ctx.beginPath();
+        ctx.ellipse(0, 14, 9, 12, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawToaster(cx, baseY, isHeating, leverDown) {
+      const tw = 220, th = 148;
+      const topY = baseY - th;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.22)';
+      ctx.beginPath();
+      ctx.roundRect(cx - tw / 2 + 7, topY + 8, tw, th, 26);
+      ctx.fill();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.roundRect(cx - tw / 2, topY, tw, th, 26);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(cx - 78, topY + 8, 156, 14, 7);
+      ctx.fill();
+
+      if (isHeating) {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+        ctx.beginPath();
+        ctx.roundRect(cx - 72, topY + 11, 144, 8, 4);
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - tw / 2 + 20, topY + 34);
+      ctx.lineTo(cx - tw / 2 + 20, baseY - 22);
+      ctx.stroke();
+
+      const trackX = cx + tw / 2 + 2;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(trackX - 2, topY + 28, 6, 86);
+
+      const handleY = topY + 32 + leverDown * 68;
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(trackX - 4, handleY - 9, 28, 18, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(cx - tw / 2 + 24, baseY, 24, 9);
+      ctx.fillRect(cx + tw / 2 - 48, baseY, 24, 9);
+
+      ctx.restore();
+    }
+
+    // --- DRAW ROTATING SKILL-CHECK WHEEL ---
+    function drawSkillWheel(cx, cy) {
+      const r = 74;
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Hard Ink Shadow
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.2)';
+      ctx.beginPath();
+      ctx.arc(5, 6, r + 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer Paper Ring Track
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner Ring Track
+      ctx.fillStyle = '#fcfaf2';
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Golden Sweet-Spot Wedge
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 3, wheel.targetStart, wheel.targetStart + wheel.targetSize);
+      ctx.lineWidth = 18;
+      ctx.strokeStyle = '#facc15';
+      ctx.stroke();
+
+      // Bullseye Center Notch inside Sweet Spot
+      const mid = wheel.targetStart + wheel.targetSize / 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 3, mid - 0.04, mid + 0.04);
+      ctx.lineWidth = 18;
+      ctx.strokeStyle = '#16a34a';
+      ctx.stroke();
+
+      // Rotating Needle Pointer
+      ctx.save();
+      ctx.rotate(wheel.angle);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(r + 12, 0);
+      ctx.stroke();
+
+      // Needle Tip Triangle
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(r + 16, 0);
+      ctx.lineTo(r + 4, -6);
+      ctx.lineTo(r + 4, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Center Pin
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Label above wheel
+      ctx.fillStyle = '#1e293b';
+      ctx.font = 'bold 17px "Architects Daughter", cursive, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TAP / SPACE IN THE YELLOW ZONE!', 0, -r - 20);
+
+      ctx.restore();
+    }
+
+    // --- MAIN LOOP ---
+    let lastTime = performance.now();
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const cx = W / 2;
+      const toasterBaseY = H * 0.82;
+      const toasterTopY = toasterBaseY - 148;
+      const wheelCenterY = toasterTopY - 135;
+
+      if (wheel.state === 'spinning') {
+        wheel.angle = normalizeAngle(wheel.angle + wheel.speed * wheel.dir * dt);
+        wheel.leverY += (1 - wheel.leverY) * 18 * dt;
+        wheel.yOffset += (62 - wheel.yOffset) * 18 * dt;
+      } else if (wheel.state === 'popped') {
+        wheel.leverY += (0 - wheel.leverY) * 22 * dt;
+        wheel.vy += 1700 * dt;
+        wheel.yOffset += wheel.vy * dt;
+        wheel.breadAngle += wheel.omega * dt;
+
+        if (wheel.yOffset >= 0) {
+          wheel.yOffset = 0;
+          wheel.vy = -wheel.vy * 0.35;
+          wheel.omega *= 0.4;
+          if (Math.abs(wheel.vy) < 40) {
+            wheel.vy = 0;
+            wheel.breadAngle = 0;
+          }
+        }
+      }
+
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.save();
+      if (shakeTime > 0) {
+        shakeTime--;
+        ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
+      }
+
+      // Countertop Line
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(40, toasterBaseY + 9);
+      ctx.lineTo(W - 40, toasterBaseY + 9);
+      ctx.stroke();
+
+      // Rotating Circle Skill Check
+      drawSkillWheel(cx, wheelCenterY);
+
+      // Smoke Puffs
+      for (let i = smoke.length - 1; i >= 0; i--) {
+        const s = smoke[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.r += 14 * dt;
+        s.alpha -= 0.65 * dt;
+        if (s.alpha <= 0) { smoke.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = s.alpha;
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // "TING!" Shockwave Rings
+      for (let i = tingRings.length - 1; i >= 0; i--) {
+        const tr = tingRings[i];
+        tr.r += 240 * dt;
+        tr.alpha -= 1.6 * dt;
+        if (tr.alpha <= 0) { tingRings.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = tr.alpha;
+        ctx.strokeStyle = tr.success ? '#16a34a' : '#dc2626';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (i === 0) {
+          ctx.font = 'bold 24px "Architects Daughter", cursive, sans-serif';
+          ctx.fillStyle = tr.success ? '#16a34a' : '#dc2626';
+          ctx.textAlign = 'center';
+          ctx.fillText('🔔 TING!!', tr.x, tr.y - tr.r * 0.65);
+        }
+        ctx.restore();
+      }
+
+      // Bread Slice (clipped below toaster slot while submerged)
+      ctx.save();
+      if (wheel.state !== 'popped') {
+        ctx.beginPath();
+        ctx.rect(0, 0, W, toasterTopY + 16);
+        ctx.clip();
+      }
+      drawBread(cx, toasterTopY - 22 + wheel.yOffset, wheel.breadAngle, wheel.toastHeat);
+      ctx.restore();
+
+      // Toaster Body
+      drawToaster(cx, toasterBaseY, wheel.state === 'spinning', wheel.leverY);
+
+      // Crumbs
+      for (let i = crumbs.length - 1; i >= 0; i--) {
+        const c = crumbs[i];
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.vy += 800 * dt;
+        c.alpha -= 1.1 * dt;
+        if (c.alpha <= 0) { crumbs.splice(i, 1); continue; }
+        ctx.globalAlpha = c.alpha;
+        ctx.fillStyle = c.color;
+        ctx.fillRect(c.x, c.y, c.size, c.size);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    setupRound();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
