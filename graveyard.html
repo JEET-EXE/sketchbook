@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cursor Graveyard — Caviar Studios</title>
+  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #fcfaf2;
+      --line: #d4e4f7;
+      --margin: #f28b82;
+      --ink: #1e293b;
+      --blue-pen: #1d4ed8;
+      --red-pen: #dc2626;
+      --highlighter: #fef08a;
+      --sticky: #fef9c3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: 'Patrick Hand', cursive, sans-serif;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      background: #fffef9;
+      border-bottom: 2.5px solid var(--ink);
+      z-index: 20;
+    }
+
+    .back {
+      color: var(--ink);
+      text-decoration: none;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 5px 12px;
+      border: 2px solid var(--ink);
+      border-radius: 12px 4px 10px 6px;
+      background: var(--sticky);
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+      font-size: 0.94rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill {
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      padding: 3px 11px;
+      border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+      font-weight: 700;
+      box-shadow: 2px 2px 0px var(--ink);
+    }
+
+    .pill strong.red { color: var(--red-pen); }
+    .pill strong.blue { color: var(--blue-pen); }
+
+    .btn-sketch {
+      background: var(--highlighter);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      padding: 4px 11px;
+      border-radius: 10px 16px 12px 14px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.8rem;
+      cursor: pointer;
+      box-shadow: 2.5px 2.5px 0px var(--ink);
+    }
+    .btn-sketch:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0px var(--ink); }
+    .btn-sketch.active { background: #bfdbfe; }
+
+    #arena-wrap {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    #mobile-pad {
+      display: none;
+      height: 175px;
+      background: #fffef8;
+      border-top: 3px solid var(--ink);
+      position: relative;
+      touch-action: none;
+      flex-shrink: 0;
+      background-image: radial-gradient(#cbd5e1 1.5px, transparent 1.5px);
+      background-size: 18px 18px;
+    }
+
+    #mobile-pad.visible {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pad-label {
+      font-family: 'Architects Daughter', cursive;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #64748b;
+      pointer-events: none;
+      background: rgba(255, 254, 248, 0.85);
+      padding: 4px 12px;
+      border: 1.5px dashed #94a3b8;
+      border-radius: 999px;
+    }
+
+    #pad-puck {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(254, 240, 138, 0.85);
+      border: 2.5px solid var(--ink);
+      box-shadow: 3px 3px 0px var(--ink);
+      transform: translate(-50%, -50%);
+      left: 50%;
+      top: 50%;
+      pointer-events: none;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+    }
+
+    #victory-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(252, 250, 242, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 40;
+    }
+
+    #victory-modal h1 {
+      font-family: 'Architects Daughter', cursive;
+      font-size: clamp(2.1rem, 6vw, 3.6rem);
+      color: #15803d;
+      margin-bottom: 10px;
+    }
+
+    #victory-modal p {
+      font-size: 1.2rem;
+      max-width: 460px;
+      margin-bottom: 22px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="index.html" class="back">← Notebook</a>
+    <div class="hud">
+      <div class="pill">Stage: <strong class="blue" id="levelText">1 / 50</strong></div>
+      <div class="pill">Deaths: <strong class="red" id="deathText">0</strong> 🪦</div>
+      <div class="pill">Ghosts: <strong id="ghostText">0</strong> 👻</div>
+      <button class="btn-sketch" id="padToggleBtn" onclick="toggleMobilePad()">📱 Touch Pad</button>
+      <button class="btn-sketch" onclick="clearGhosts()">🧹 Clear Graves</button>
+    </div>
+  </header>
+
+  <div id="arena-wrap">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <div id="mobile-pad">
+    <div class="pad-label">👆 SLIDE THUMB HERE TO STEER CURSOR</div>
+    <div id="pad-puck">↖️</div>
+  </div>
+
+  <div id="victory-modal">
+    <h1>👑 ALL 50 STAGES CLEARED!</h1>
+    <p id="winSummary">You survived the entire 50-stage Cursor Graveyard!</p>
+    <button class="btn-sketch" style="font-size:1.1rem; padding:10px 26px;" onclick="restartAll()">Play Again ↻</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const mobilePad = document.getElementById('mobile-pad');
+    const padPuck = document.getElementById('pad-puck');
+    const padToggleBtn = document.getElementById('padToggleBtn');
+
+    const levelText = document.getElementById('levelText');
+    const deathText = document.getElementById('deathText');
+    const ghostText = document.getElementById('ghostText');
+    const victoryModal = document.getElementById('victory-modal');
+
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && window.innerWidth <= 1024);
+
+    if (isMobile) {
+      mobilePad.classList.add('visible');
+      padToggleBtn.classList.add('active');
+    }
+
+    function toggleMobilePad() {
+      mobilePad.classList.toggle('visible');
+      padToggleBtn.classList.toggle('active');
+      resize();
+    }
+
+    let W = 0, H = 0;
+    let levelIdx = 0;
+    let totalDeaths = 0;
+    const TOTAL_LEVELS = 50;
+
+    // Player State (1:1 exact OS cursor coordinates on desktop!)
+    const player = {
+      nx: 0.08,
+      ny: 0.5,
+      alive: true,
+      armed: false,
+      currentPath: []
+    };
+
+    let currentLevel = null;
+    let ghostRuns = [];
+    let graves = [];
+    let particles = [];
+    let levelTime = 0;
+    let simTimeSec = 0;
+    let shakeTime = 0;
+
+    // --- WEB AUDIO ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playDeathSound() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(48, now + 0.22);
+      gain.gain.setValueAtTime(0.26, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    function playArmSound() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(780, now + 0.07);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    }
+
+    function playWinSound() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + i * 0.05);
+        gain.gain.setValueAtTime(0.2, now + i * 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.3);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.05);
+        osc.stop(now + i * 0.05 + 0.34);
+      });
+    }
+
+    // --- DETERMINISTIC SEEDED RNG FOR 50 ESCALATING LEVELS ---
+    function makeRng(seed) {
+      let s = (seed + 1) * 9301 + 49297;
+      return () => {
+        s = (s * 1664525 + 1013904223) % 4294967296;
+        return s / 4294967296;
+      };
+    }
+
+    function generateLevel(idx) {
+      const rng = makeRng(idx);
+      const diff = idx / (TOTAL_LEVELS - 1);
+
+      const startNy = idx === 0 ? 0.5 : (0.18 + rng() * 0.64);
+      const goalNy = idx === 0 ? 0.5 : (0.18 + rng() * 0.64);
+      const goalR = Math.max(0.028, 0.048 - diff * 0.018);
+
+      const walls = [];
+      const movers = [];
+      const spinners = [];
+      const lasers = [];
+      const sweepers = [];
+
+      if (idx >= 3) {
+        const borderH = Math.min(0.16, 0.04 + diff * 0.12);
+        walls.push({ nx: 0.15, ny: 0, nw: 0.70, nh: borderH });
+        walls.push({ nx: 0.15, ny: 1 - borderH, nw: 0.70, nh: borderH });
+      }
+
+      if (idx === 0) {
+        walls.push({ nx: 0.28, ny: 0.0, nw: 0.05, nh: 0.65 });
+        walls.push({ nx: 0.50, ny: 0.35, nw: 0.05, nh: 0.65 });
+        walls.push({ nx: 0.72, ny: 0.0, nw: 0.05, nh: 0.65 });
+        return {
+          name: `Stage 1: Ink Warmup`,
+          start: { nx: 0.08, ny: startNy },
+          goal: { nx: 0.92, ny: goalNy, r: goalR },
+          walls, movers, spinners, lasers, sweepers
+        };
+      }
+
+      const moverCount = Math.min(9, 1 + Math.floor(idx / 5));
+      for (let i = 0; i < moverCount; i++) {
+        const laneX = 0.20 + ((i + 0.5) / moverCount) * 0.60;
+        const blockH = Math.min(0.32, 0.16 + diff * 0.14);
+        const speed = 0.9 + diff * 2.6 + rng() * 0.5;
+        movers.push({
+          nx: laneX - 0.02,
+          nw: 0.036,
+          nh: blockH,
+          min: 0.04,
+          max: 0.96 - blockH,
+          speed,
+          phase: rng() * Math.PI * 2
+        });
+      }
+
+      if (idx >= 3) {
+        const spinCount = Math.min(5, 1 + Math.floor((idx - 3) / 10));
+        for (let i = 0; i < spinCount; i++) {
+          const sx = 0.26 + ((i + 0.5) / spinCount) * 0.48;
+          const sy = 0.25 + rng() * 0.50;
+          spinners.push({
+            nx: sx,
+            ny: sy,
+            len: Math.min(0.24, 0.13 + diff * 0.11),
+            speed: (i % 2 === 0 ? 1 : -1) * (1.8 + diff * 3.8),
+            angle: rng() * Math.PI
+          });
+        }
+      }
+
+      if (idx >= 6) {
+        const laserCount = Math.min(5, 1 + Math.floor((idx - 6) / 9));
+        for (let i = 0; i < laserCount; i++) {
+          const lx = 0.24 + ((i + 0.5) / laserCount) * 0.52;
+          const period = Math.max(0.85, 2.1 - diff * 1.15);
+          lasers.push({
+            x1: lx, y1: 0.0,
+            x2: lx, y2: 1.0,
+            period,
+            offset: (i / laserCount) * period
+          });
+        }
+      }
+
+      if (idx >= 14) {
+        const sweepCount = Math.min(5, 1 + Math.floor((idx - 14) / 8));
+        for (let i = 0; i < sweepCount; i++) {
+          sweepers.push({
+            ny: 0.20 + ((i + 0.5) / sweepCount) * 0.60,
+            r: 0.022 + diff * 0.01,
+            speed: 1.1 + diff * 2.4,
+            phase: rng() * Math.PI * 2
+          });
+        }
+      }
+
+      const tierNames = ['Sketch', 'Ink', 'Hazard', 'Nightmare', 'Hellscape'];
+      const tier = tierNames[Math.min(4, Math.floor(idx / 10))];
+
+      return {
+        name: `Stage ${idx + 1}: ${tier} Gauntlet`,
+        start: { nx: 0.07, ny: startNy },
+        goal: { nx: 0.93, ny: goalNy, r: goalR },
+        walls, movers, spinners, lasers, sweepers
+      };
+    }
+
+    function resize() {
+      const wrap = document.getElementById('arena-wrap');
+      W = canvas.width = wrap.clientWidth;
+      H = canvas.height = wrap.clientHeight;
+    }
+
+    function resetAttempt() {
+      if (!currentLevel) return;
+      player.alive = true;
+      player.armed = false;
+      player.currentPath = [];
+      levelTime = 0;
+
+      // On mobile pad, snap virtual cursor to START; on desktop, user's real OS mouse moves freely to touch START
+      if (mobilePad.classList.contains('visible')) {
+        player.nx = currentLevel.start.nx;
+        player.ny = currentLevel.start.ny;
+      }
+
+      padPuck.style.left = '50%';
+      padPuck.style.top = '50%';
+    }
+
+    function loadLevel(idx) {
+      levelIdx = idx;
+      currentLevel = generateLevel(idx);
+      ghostRuns = [];
+      graves = [];
+      levelText.textContent = `${levelIdx + 1} / ${TOTAL_LEVELS}`;
+      ghostText.textContent = '0';
+      resetAttempt();
+    }
+
+    function clearGhosts() {
+      ghostRuns = [];
+      graves = [];
+      ghostText.textContent = '0';
+    }
+
+    function restartAll() {
+      victoryModal.style.display = 'none';
+      totalDeaths = 0;
+      deathText.textContent = '0';
+      loadLevel(0);
+    }
+
+    // --- POINT-IN-HAZARD CHECK (USED BY SUB-STEPPED RAYCAST) ---
+    function distToSegment(px, py, x1, y1, x2, y2) {
+      const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+      if (l2 === 0) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+    }
+
+    function isPointInHazard(nx, ny, tSec) {
+      const lv = currentLevel;
+      if (!lv) return false;
+      const px = nx * W;
+      const py = ny * H;
+
+      for (let i = 0; i < lv.walls.length; i++) {
+        const w = lv.walls[i];
+        const rx = w.nx * W, ry = w.ny * H, rw = w.nw * W, rh = w.nh * H;
+        if (px > rx && px < rx + rw && py > ry && py < ry + rh) return true;
+      }
+
+      for (let i = 0; i < lv.movers.length; i++) {
+        const m = lv.movers[i];
+        const wave = (Math.sin(tSec * m.speed * 2.2 + m.phase) + 1) * 0.5;
+        const curNy = m.min + wave * (m.max - m.min);
+        const rx = m.nx * W, ry = curNy * H, rw = m.nw * W, rh = m.nh * H;
+        if (px > rx && px < rx + rw && py > ry && py < ry + rh) return true;
+      }
+
+      for (let i = 0; i < lv.lasers.length; i++) {
+        const l = lv.lasers[i];
+        const cycle = (tSec + l.offset) % l.period;
+        if (cycle < l.period * 0.52) {
+          if (distToSegment(px, py, l.x1 * W, l.y1 * H, l.x2 * W, l.y2 * H) < 5) return true;
+        }
+      }
+
+      for (let i = 0; i < lv.spinners.length; i++) {
+        const sp = lv.spinners[i];
+        const cx = sp.nx * W, cy = sp.ny * H;
+        const halfLen = sp.len * Math.min(W, H);
+        const ang = tSec * sp.speed + sp.angle;
+        const x1 = cx - Math.cos(ang) * halfLen;
+        const y1 = cy - Math.sin(ang) * halfLen;
+        const x2 = cx + Math.cos(ang) * halfLen;
+        const y2 = cy + Math.sin(ang) * halfLen;
+        if (distToSegment(px, py, x1, y1, x2, y2) < 6) return true;
+      }
+
+      for (let i = 0; i < lv.sweepers.length; i++) {
+        const sw = lv.sweepers[i];
+        const wave = (Math.sin(tSec * sw.speed * 2 + sw.phase) + 1) * 0.5;
+        const bx = (0.14 + wave * 0.72) * W;
+        const by = sw.ny * H;
+        const br = sw.r * Math.min(W, H);
+        if (Math.hypot(px - bx, py - by) < br + 3) return true;
+      }
+
+      return false;
+    }
+
+    // --- ANTI-TUNNELING 4PX RAYCAST MOVEMENT ---
+    function movePlayerSubstepped(targetNx, targetNy) {
+      if (!player.alive || !currentLevel) return;
+
+      // If not armed yet, check if pointer reached the green START circle
+      if (!player.armed) {
+        player.nx = targetNx;
+        player.ny = targetNy;
+        const distToStart = Math.hypot((player.nx - currentLevel.start.nx) * W, (player.ny - currentLevel.start.ny) * H);
+        if (distToStart <= 28) {
+          player.armed = true;
+          player.currentPath = [{ nx: player.nx, ny: player.ny }];
+          playArmSound();
+        }
+        return;
+      }
+
+      const startPx = player.nx * W;
+      const startPy = player.ny * H;
+      const endPx = targetNx * W;
+      const endPy = targetNy * H;
+
+      const distPx = Math.hypot(endPx - startPx, endPy - startPy);
+      const steps = Math.max(1, Math.ceil(distPx / 4));
+
+      const gx = currentLevel.goal.nx * W;
+      const gy = currentLevel.goal.ny * H;
+      const gr = currentLevel.goal.r * Math.min(W, H);
+
+      for (let s = 1; s <= steps; s++) {
+        const stepNx = player.nx + (targetNx - player.nx) * (1 / (steps - s + 1));
+        const stepNy = player.ny + (targetNy - player.ny) * (1 / (steps - s + 1));
+
+        player.nx = stepNx;
+        player.ny = stepNy;
+
+        if (isPointInHazard(player.nx, player.ny, simTimeSec)) {
+          killPlayer();
+          return;
+        }
+
+        if (Math.hypot(player.nx * W - gx, player.ny * H - gy) <= gr + 4) {
+          playWinSound();
+          if (levelIdx < TOTAL_LEVELS - 1) {
+            loadLevel(levelIdx + 1);
+          } else {
+            document.getElementById('winSummary').textContent =
+              `You conquered all 50 stages with ${totalDeaths} total cursor deaths!`;
+            victoryModal.style.display = 'flex';
+          }
+          return;
+        }
+      }
+    }
+
+    // --- 1:1 EXACT REAL OS MOUSE TRACKING ON DESKTOP ---
+    function handleDesktopPointer(e) {
+      if (mobilePad.classList.contains('visible') && e.pointerType === 'touch') return;
+      if (!player.alive || !currentLevel) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const exactNx = Math.max(0.002, Math.min(0.998, (e.clientX - rect.left) / W));
+      const exactNy = Math.max(0.002, Math.min(0.998, (e.clientY - rect.top) / H));
+
+      movePlayerSubstepped(exactNx, exactNy);
+    }
+
+    canvas.addEventListener('pointerenter', handleDesktopPointer);
+    canvas.addEventListener('pointerdown', handleDesktopPointer);
+    canvas.addEventListener('pointermove', handleDesktopPointer);
+
+    // --- CUSTOM MOBILE TOUCH TRACKPAD ---
+    let padTouch = { active: false, lastX: 0, lastY: 0 };
+
+    mobilePad.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      initAudio();
+      mobilePad.setPointerCapture(e.pointerId);
+      padTouch.active = true;
+      padTouch.lastX = e.clientX;
+      padTouch.lastY = e.clientY;
+      player.armed = true;
+      updatePuckVisual(e.clientX, e.clientY);
+    });
+
+    mobilePad.addEventListener('pointermove', e => {
+      if (!padTouch.active) return;
+      e.preventDefault();
+      const dx = e.clientX - padTouch.lastX;
+      const dy = e.clientY - padTouch.lastY;
+      padTouch.lastX = e.clientX;
+      padTouch.lastY = e.clientY;
+
+      updatePuckVisual(e.clientX, e.clientY);
+
+      if (player.alive) {
+        const nextNx = Math.max(0.01, Math.min(0.99, player.nx + (dx * 1.35) / W));
+        const nextNy = Math.max(0.01, Math.min(0.99, player.ny + (dy * 1.35) / H));
+        movePlayerSubstepped(nextNx, nextNy);
+      }
+    });
+
+    mobilePad.addEventListener('pointerup', () => {
+      padTouch.active = false;
+      padPuck.style.left = '50%';
+      padPuck.style.top = '50%';
+    });
+
+    function updatePuckVisual(clientX, clientY) {
+      const rect = mobilePad.getBoundingClientRect();
+      const x = Math.max(24, Math.min(rect.width - 24, clientX - rect.left));
+      const y = Math.max(24, Math.min(rect.height - 24, clientY - rect.top));
+      padPuck.style.left = `${x}px`;
+      padPuck.style.top = `${y}px`;
+    }
+
+    // --- DEATH & GRAVESTONE RECORDING ---
+    function killPlayer() {
+      if (!player.alive) return;
+      player.alive = false;
+      player.armed = false;
+      totalDeaths++;
+      deathText.textContent = totalDeaths;
+      playDeathSound();
+      shakeTime = 12;
+
+      if (player.currentPath.length > 2) {
+        ghostRuns.push([...player.currentPath]);
+        if (ghostRuns.length > 45) ghostRuns.shift();
+      }
+      graves.push({ nx: player.nx, ny: player.ny });
+      if (graves.length > 60) graves.shift();
+      ghostText.textContent = ghostRuns.length;
+
+      const px = player.nx * W;
+      const py = player.ny * H;
+      for (let i = 0; i < 22; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 60 + Math.random() * 220;
+        particles.push({
+          x: px, y: py,
+          vx: Math.cos(a) * s,
+          vy: Math.sin(a) * s,
+          color: i % 2 === 0 ? '#dc2626' : '#1e293b',
+          alpha: 1,
+          size: 4 + Math.random() * 4
+        });
+      }
+
+      setTimeout(resetAttempt, 320);
+    }
+
+    function drawSketchCursor(x, y, fill, stroke, alpha = 1, label = '') {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 22);
+      ctx.lineTo(6, 17);
+      ctx.lineTo(11, 25);
+      ctx.lineTo(14, 23);
+      ctx.lineTo(9, 15);
+      ctx.lineTo(16, 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      if (label) {
+        ctx.font = 'bold 12px "Architects Daughter", cursive';
+        ctx.fillStyle = stroke;
+        ctx.fillText(label, 14, 8);
+      }
+      ctx.restore();
+    }
+
+    // --- MAIN RENDER & PHYSICS LOOP ---
+    let lastTime = performance.now();
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      simTimeSec = now / 1000;
+
+      const lv = currentLevel;
+      if (player.armed && player.alive) {
+        levelTime += dt;
+        player.currentPath.push({ nx: player.nx, ny: player.ny });
+
+        if (isPointInHazard(player.nx, player.ny, simTimeSec)) {
+          killPlayer();
+        }
+      }
+
+      // Ruled Notebook Background
+      ctx.fillStyle = '#fcfaf2';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = '#d4e4f7';
+      ctx.lineWidth = 1;
+      for (let y = 32; y < H; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      const marginX = W < 600 ? 28 : 58;
+      ctx.strokeStyle = '#f28b82';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(marginX, 0);
+      ctx.lineTo(marginX, H);
+      ctx.stroke();
+
+      ctx.save();
+      if (shakeTime > 0) {
+        shakeTime--;
+        ctx.translate((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12);
+      }
+
+      // Stage Watermark
+      ctx.font = 'bold 20px "Architects Daughter", cursive';
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.3)';
+      ctx.textAlign = 'left';
+      ctx.fillText(lv.name, marginX + 14, 30);
+
+      // 1. START Pad
+      const sx = lv.start.nx * W, sy = lv.start.ny * H;
+      ctx.fillStyle = player.armed ? '#86efac' : '#bbf7d0';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pulsing ring when disarmed so you know to touch START with your real mouse
+      if (!player.armed) {
+        const pulseR = 30 + Math.sin(now * 0.008) * 5;
+        ctx.strokeStyle = '#16a34a';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(sx, sy, pulseR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.fillStyle = '#15803d';
+      ctx.font = 'bold 12px "Architects Daughter", cursive';
+      ctx.textAlign = 'center';
+      ctx.fillText('START', sx, sy + 4);
+
+      // 2. GOAL Pad
+      const gx = lv.goal.nx * W, gy = lv.goal.ny * H, gr = lv.goal.r * Math.min(W, H);
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#b45309';
+      ctx.fillText('GOAL', gx, gy + 4);
+
+      // 3. Static Red-Ink Walls
+      ctx.fillStyle = '#fecaca';
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2.5;
+      lv.walls.forEach(w => {
+        ctx.fillRect(w.nx * W, w.ny * H, w.nw * W, w.nh * H);
+        ctx.strokeRect(w.nx * W, w.ny * H, w.nw * W, w.nh * H);
+      });
+
+      // 4. Moving Patrol Blocks
+      lv.movers.forEach(m => {
+        const wave = (Math.sin(simTimeSec * m.speed * 2.2 + m.phase) + 1) * 0.5;
+        const curNy = m.min + wave * (m.max - m.min);
+        ctx.fillStyle = '#fca5a5';
+        ctx.strokeStyle = '#dc2626';
+        ctx.fillRect(m.nx * W, curNy * H, m.nw * W, m.nh * H);
+        ctx.strokeRect(m.nx * W, curNy * H, m.nw * W, m.nh * H);
+      });
+
+      // 5. Blinking Lasers
+      lv.lasers.forEach(l => {
+        const cycle = (simTimeSec + l.offset) % l.period;
+        const active = cycle < l.period * 0.52;
+        const x1 = l.x1 * W, y1 = l.y1 * H, x2 = l.x2 * W, y2 = l.y2 * H;
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        if (active) {
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = 5;
+          ctx.setLineDash([]);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = 'rgba(220, 38, 38, 0.25)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      });
+
+      // 6. Spinning Hazard Blades
+      lv.spinners.forEach(sp => {
+        const cx = sp.nx * W, cy = sp.ny * H;
+        const halfLen = sp.len * Math.min(W, H);
+        const ang = simTimeSec * sp.speed + sp.angle;
+        const x1 = cx - Math.cos(ang) * halfLen;
+        const y1 = cy - Math.sin(ang) * halfLen;
+        const x2 = cx + Math.cos(ang) * halfLen;
+        const y2 = cy + Math.sin(ang) * halfLen;
+
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 7. Sweeping Spike Balls
+      lv.sweepers.forEach(sw => {
+        const wave = (Math.sin(simTimeSec * sw.speed * 2 + sw.phase) + 1) * 0.5;
+        const bx = (0.14 + wave * 0.72) * W;
+        const by = sw.ny * H;
+        const br = sw.r * Math.min(W, H);
+
+        ctx.fillStyle = '#dc2626';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // 8. Gravestones
+      ctx.font = '18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      graves.forEach(g => {
+        ctx.fillText('🪦', g.nx * W, g.ny * H);
+      });
+
+      // 9. Ghost Replays
+      const frameIdx = Math.floor(levelTime * 60);
+      ghostRuns.forEach((path, idx) => {
+        if (path.length === 0) return;
+        const pt = path[Math.min(frameIdx, path.length - 1)];
+        drawSketchCursor(pt.nx * W, pt.ny * H, '#93c5fd', '#1d4ed8', 0.42, `#${idx + 1}`);
+      });
+
+      // 10. Draw Virtual Cursor ONLY when using Mobile Touch Pad; Desktop uses real 1:1 OS Mouse!
+      const usingMobilePad = mobilePad.classList.contains('visible');
+      if (player.alive && usingMobilePad) {
+        drawSketchCursor(player.nx * W, player.ny * H, '#fef08a', '#1e293b', 1);
+      }
+
+      if (!player.armed && player.alive) {
+        ctx.font = 'bold 14px "Architects Daughter", cursive';
+        ctx.fillStyle = '#1d4ed8';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          usingMobilePad ? 'Slide thumb on pad below!' : 'Touch START with your mouse!',
+          sx, sy - 38
+        );
+      }
+
+      // 11. Death Ink Splatter Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.alpha -= 1.8 * dt;
+        if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    loadLevel(0);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

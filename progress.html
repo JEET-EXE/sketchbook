@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Useless Progress Bar — Caviar Studios</title>
+  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #fcfaf2;
+      --line: #d4e4f7;
+      --margin: #f28b82;
+      --ink: #1e293b;
+      --blue-pen: #1d4ed8;
+      --red-pen: #dc2626;
+      --highlighter: #fef08a;
+      --sticky: #fef9c3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(90deg, transparent 58px, var(--margin) 58px, var(--margin) 60px, transparent 60px),
+        repeating-linear-gradient(transparent, transparent 31px, var(--line) 31px, var(--line) 32px);
+      color: var(--ink);
+      font-family: 'Patrick Hand', cursive, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        background-image:
+          linear-gradient(90deg, transparent 26px, var(--margin) 26px, var(--margin) 28px, transparent 28px),
+          repeating-linear-gradient(transparent, transparent 31px, var(--line) 31px, var(--line) 32px);
+      }
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      background: #fffef9;
+      border-bottom: 2.5px solid var(--ink);
+      z-index: 20;
+    }
+
+    .back {
+      color: var(--ink);
+      text-decoration: none;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 6px 14px;
+      border: 2px solid var(--ink);
+      border-radius: 12px 4px 10px 6px;
+      background: var(--sticky);
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+
+    .hud {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      padding: 4px 13px;
+      border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      box-shadow: 2px 2px 0px var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill strong.red { color: var(--red-pen); }
+    .pill strong.blue { color: var(--blue-pen); }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      position: relative;
+    }
+
+    .loader-box {
+      width: 100%;
+      max-width: 600px;
+      background: #ffffff;
+      border: 3px solid var(--ink);
+      border-radius: 18px 6px 20px 8px;
+      padding: 22px 20px;
+      box-shadow: 8px 8px 0px var(--ink);
+      text-align: center;
+      position: relative;
+      transition: transform 0.1s ease;
+    }
+
+    .status-tag {
+      display: inline-block;
+      background: var(--highlighter);
+      border: 2px solid var(--ink);
+      padding: 3px 14px;
+      border-radius: 999px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.85rem;
+      margin-bottom: 8px;
+      transform: rotate(-1deg);
+    }
+
+    #pct-display {
+      font-family: 'Architects Daughter', cursive;
+      font-size: clamp(2.2rem, 6vw, 3.5rem);
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.05;
+      margin-bottom: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-frame {
+      width: 100%;
+      height: 30px;
+      background: #f1f5f9;
+      border: 3px solid var(--ink);
+      border-radius: 14px 6px 12px 8px;
+      padding: 3px;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    #bar-fill {
+      height: 100%;
+      width: 0%;
+      background: repeating-linear-gradient(
+        -45deg,
+        #3b82f6,
+        #3b82f6 12px,
+        #60a5fa 12px,
+        #60a5fa 24px
+      );
+      border-right: 2.5px solid var(--ink);
+      border-radius: 8px 2px 6px 4px;
+    }
+
+    #quest-msg {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 12px;
+    }
+
+    #minigame-stage {
+      width: 100%;
+      height: 220px;
+      background: #fcfaf2;
+      border: 2.5px dashed #64748b;
+      border-radius: 14px;
+      position: relative;
+      overflow: hidden;
+      display: none;
+    }
+
+    #mini-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    #mini-controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 12px;
+      gap: 8px;
+    }
+
+    .sketch-btn {
+      pointer-events: auto;
+      background: #bbf7d0;
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      padding: 8px 18px;
+      border-radius: 12px 6px 14px 8px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+
+    .sketch-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px var(--ink);
+    }
+
+    .sketch-slider {
+      pointer-events: auto;
+      width: 80%;
+      max-width: 340px;
+      accent-color: #1d4ed8;
+      cursor: pointer;
+    }
+
+    .sketch-input {
+      pointer-events: auto;
+      font-family: 'Architects Daughter', cursive;
+      font-size: 1.3rem;
+      font-weight: 700;
+      text-align: center;
+      padding: 8px 14px;
+      border: 2.5px solid var(--ink);
+      border-radius: 10px;
+      background: #ffffff;
+      width: 210px;
+      text-transform: uppercase;
+      box-shadow: 3px 3px 0px var(--ink);
+    }
+
+    .popup-ad {
+      position: fixed;
+      background: var(--sticky);
+      border: 2.5px solid var(--ink);
+      border-radius: 12px 4px 10px 6px;
+      padding: 12px 16px;
+      box-shadow: 6px 6px 0px var(--ink);
+      z-index: 38;
+      text-align: center;
+      max-width: 220px;
+    }
+
+    .popup-ad button {
+      margin-top: 8px;
+      background: #fecaca;
+      border: 2px solid var(--ink);
+      padding: 4px 12px;
+      font-family: 'Architects Daughter', cursive;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+
+    #win-screen {
+      position: fixed;
+      inset: 0;
+      background: rgba(252, 250, 242, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 45;
+    }
+
+    #win-screen h1 {
+      font-family: 'Architects Daughter', cursive;
+      font-size: clamp(2.2rem, 6vw, 3.8rem);
+      color: #15803d;
+      margin-bottom: 10px;
+    }
+
+    #win-screen p {
+      font-size: 1.25rem;
+      color: var(--ink);
+      max-width: 460px;
+      margin-bottom: 24px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="index.html" class="back">← Notebook</a>
+    <div class="hud">
+      <div class="pill">Tasks Cleared: <strong class="blue" id="questCountText">0 / 12</strong></div>
+      <div class="pill">Time: <strong class="red" id="timerText">0.0s</strong></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="loader-box" id="loaderBox">
+      <div class="status-tag" id="statusTag">BOOTING SYSTEM...</div>
+      <div id="pct-display">0.0%</div>
+
+      <div class="bar-frame">
+        <div id="bar-fill"></div>
+      </div>
+
+      <div id="quest-msg">Initializing critical doodles...</div>
+
+      <div id="minigame-stage">
+        <canvas id="mini-canvas"></canvas>
+        <div id="mini-controls"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="win-screen">
+    <h1>🎉 100.0% COMPLETE!</h1>
+    <p id="winSummary">You completed all 12 tactile disasters to load literally nothing.</p>
+    <button class="sketch-btn" onclick="resetGame()">Play Again (New Shuffle) ↻</button>
+  </div>
+
+  <script>
+    const pctDisplay = document.getElementById('pct-display');
+    const barFill = document.getElementById('bar-fill');
+    const statusTag = document.getElementById('statusTag');
+    const questMsg = document.getElementById('quest-msg');
+    const loaderBox = document.getElementById('loaderBox');
+    const stageDiv = document.getElementById('minigame-stage');
+    const mCanvas = document.getElementById('mini-canvas');
+    const mCtx = mCanvas.getContext('2d');
+    const mControls = document.getElementById('mini-controls');
+    const timerText = document.getElementById('timerText');
+    const questCountText = document.getElementById('questCountText');
+    const winScreen = document.getElementById('win-screen');
+
+    const ALL_QUESTS = [
+      'usb',
+      'scrub',
+      'balance',
+      'tune',
+      'snipe',
+      'fire',
+      'trace',
+      'lock',
+      'pipe',
+      'type',
+      'magnet',
+      'popups'
+    ];
+
+    let questQueue = [];
+    let currentQuest = null;
+    let completedQuests = 0;
+    let isRolling = true;
+    let pct = 0.0;
+    let nextStopPct = 50.0;
+    let startTime = performance.now();
+    let elapsed = 0;
+    let stripeOffset = 0;
+
+    let qState = {};
+    let pointer = { x: 0, y: 0, down: false };
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playBlip(freq = 440, type = 'triangle', dur = 0.08) {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.35, now + dur);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.01);
+    }
+
+    function playFanfare() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + i * 0.08);
+        gain.gain.setValueAtTime(0.25, now + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.45);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.5);
+      });
+    }
+
+    function shakeBox(mag = 8) {
+      loaderBox.style.transform = `translate(${(Math.random() - 0.5) * mag}px, ${(Math.random() - 0.5) * mag}px)`;
+      setTimeout(() => { loaderBox.style.transform = 'translate(0,0)'; }, 85);
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function resizeMiniCanvas() {
+      if (stageDiv.style.display === 'none') return;
+      mCanvas.width = stageDiv.clientWidth;
+      mCanvas.height = stageDiv.clientHeight;
+    }
+
+    function cleanupVisuals() {
+      mControls.innerHTML = '';
+      stageDiv.style.display = 'none';
+      document.querySelectorAll('.popup-ad').forEach(el => el.remove());
+    }
+
+    function finishCurrentQuest() {
+      playBlip(740, 'triangle', 0.12);
+      cleanupVisuals();
+      completedQuests++;
+      questCountText.textContent = `${completedQuests} / 12`;
+      currentQuest = null;
+
+      if (completedQuests >= 12) {
+        isRolling = true;
+        nextStopPct = 100.0;
+        statusTag.textContent = '🚀 FINAL SPRINT!';
+        questMsg.textContent = 'All 12 obstacles cleared! Finishing download...';
+      } else {
+        isRolling = true;
+        nextStopPct = Math.min(99.2, 50 + ((completedQuests + 1) / 12) * 49.2);
+        statusTag.textContent = 'LOADING...';
+        questMsg.textContent = 'Downloading next batch of pixels...';
+      }
+    }
+
+    function startNextQuest() {
+      isRolling = false;
+      currentQuest = questQueue[completedQuests];
+      cleanupVisuals();
+      stageDiv.style.display = 'block';
+      resizeMiniCanvas();
+
+      const W = mCanvas.width;
+      const H = mCanvas.height;
+      qState = {};
+
+      if (currentQuest === 'usb') {
+        statusTag.textContent = '🔌 HARDWARE DISCONNECT';
+        questMsg.textContent = 'Drag the USB plug into the port! (Flip it if it refuses!)';
+        qState = {
+          plugX: 80, plugY: H / 2, dragging: false,
+          flipped: false, rejectedOnce: false,
+          portX: W - 75, portY: H / 2
+        };
+        mControls.innerHTML = `<button class="sketch-btn" onclick="flipUSB()">🔄 FLIP USB ORIENTATION</button>`;
+      } else if (currentQuest === 'scrub') {
+        statusTag.textContent = '🧽 DIRTY PIXELS';
+        questMsg.textContent = 'Drag the sponge around to scrub all the mud off the window!';
+        const spots = [];
+        for (let i = 0; i < 38; i++) {
+          spots.push({
+            x: 60 + Math.random() * (W - 120),
+            y: 35 + Math.random() * (H - 70),
+            r: 18 + Math.random() * 14,
+            clean: false
+          });
+        }
+        qState = { spots, spongeX: W / 2, spongeY: H / 2 };
+      } else if (currentQuest === 'balance') {
+        statusTag.textContent = '⚖️ UNSTABLE PACKETS';
+        questMsg.textContent = 'Move cursor left/right (or tilt phone) to balance the ball in the green zone for 3s!';
+        qState = { ballX: (Math.random() > 0.5 ? 1 : -1) * 95, ballV: 0, tilt: 0, holdTime: 0 };
+      } else if (currentQuest === 'tune') {
+        statusTag.textContent = '📻 SIGNAL DRIFT';
+        questMsg.textContent = 'Slide the tuner until your red wave matches the blue Wi-Fi wave!';
+        const targetFreq = 2 + Math.floor(Math.random() * 6);
+        qState = { targetFreq, userFreq: targetFreq === 4 ? 7 : 4, lockTimer: 0 };
+        mControls.innerHTML = `<input type="range" min="1" max="9" step="0.1" value="${qState.userFreq}" class="sketch-slider" oninput="qState.userFreq = parseFloat(this.value)">`;
+      } else if (currentQuest === 'snipe') {
+        statusTag.textContent = '🎯 404 PACKET GHOSTS';
+        questMsg.textContent = 'Click/tap to shoot all 4 wandering 404 ghosts!';
+        const ghosts = Array.from({ length: 4 }, () => ({
+          x: 50 + Math.random() * (W - 100),
+          y: 40 + Math.random() * (H - 80),
+          vx: (Math.random() > 0.5 ? 1 : -1) * (90 + Math.random() * 70),
+          vy: (Math.random() > 0.5 ? 1 : -1) * (70 + Math.random() * 60),
+          alive: true
+        }));
+        qState = { ghosts };
+      } else if (currentQuest === 'fire') {
+        statusTag.textContent = '🔥 SERVER FURNACE DYING';
+        questMsg.textContent = 'Drag dry brown logs onto the fire to reach 100°! Avoid wet blue ice blocks!';
+        qState = {
+          heat: 45,
+          dragItem: null,
+          items: [
+            { type: 'log', x: 65, y: 50, ox: 65, oy: 50 },
+            { type: 'log', x: 65, y: 110, ox: 65, oy: 110 },
+            { type: 'ice', x: 65, y: 170, ox: 65, oy: 170 },
+            { type: 'log', x: W - 65, y: 60, ox: W - 65, oy: 60 },
+            { type: 'log', x: W - 65, y: 140, ox: W - 65, oy: 140 }
+          ]
+        };
+      } else if (currentQuest === 'trace') {
+        statusTag.textContent = '✂️ PRECISION CUT';
+        questMsg.textContent = 'Drag the scissors from START to END along the dashed path!';
+        qState = { progress: 0, dragging: false };
+      } else if (currentQuest === 'lock') {
+        statusTag.textContent = '🔐 ENCRYPTED ARCHIVE';
+        const combo = [
+          Math.floor(Math.random() * 12) * 5,
+          Math.floor(Math.random() * 12) * 5,
+          Math.floor(Math.random() * 12) * 5
+        ];
+        questMsg.textContent = `Slide dial to hit the 3 combo numbers: [ ${combo[0]} ] → [ ${combo[1]} ] → [ ${combo[2]} ]`;
+        qState = { combo, step: 0, val: 0 };
+        mControls.innerHTML = `<input type="range" min="0" max="55" step="5" value="0" class="sketch-slider" oninput="checkDial(parseInt(this.value))">`;
+      } else if (currentQuest === 'pipe') {
+        statusTag.textContent = '🚰 BANDWIDTH LEAK';
+        questMsg.textContent = 'Drag all 3 rolls of duct tape onto the leaking holes!';
+        qState = {
+          leaks: [
+            { x: W * 0.28, y: 55, sealed: false },
+            { x: W * 0.52, y: 55, sealed: false },
+            { x: W * 0.76, y: 55, sealed: false }
+          ],
+          tapes: [
+            { x: W * 0.28, y: 165, ox: W * 0.28, oy: 165, used: false },
+            { x: W * 0.52, y: 165, ox: W * 0.52, oy: 165, used: false },
+            { x: W * 0.76, y: 165, ox: W * 0.76, oy: 165, used: false }
+          ],
+          dragTape: null
+        };
+      } else if (currentQuest === 'type') {
+        statusTag.textContent = '⌨️ MANUAL OVERRIDE';
+        const pool = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 6; i++) code += pool[Math.floor(Math.random() * pool.length)];
+        questMsg.textContent = `Type the override code exactly: ${code}`;
+        qState = { code };
+        mControls.innerHTML = `
+          <input type="text" maxlength="6" class="sketch-input" placeholder="TYPE CODE" oninput="if(this.value.toUpperCase() === qState.code) finishCurrentQuest()">
+        `;
+        setTimeout(() => {
+          const inp = mControls.querySelector('input');
+          if (inp) inp.focus();
+        }, 50);
+      } else if (currentQuest === 'magnet') {
+        statusTag.textContent = '🧲 SCATTERED BYTES';
+        questMsg.textContent = 'Move the magnet to pull all 8 blue bytes into the center bin!';
+        const bytes = Array.from({ length: 8 }, () => ({
+          x: 40 + Math.random() * (W - 80),
+          y: 30 + Math.random() * (H - 60),
+          collected: false
+        }));
+        qState = { bytes, magX: 60, magY: 60 };
+      } else if (currentQuest === 'popups') {
+        statusTag.textContent = '🪟 SYSTEM ALERTS';
+        questMsg.textContent = 'Dismiss all 4 pop-up warnings blocking the progress bar!';
+        qState = { closed: 0 };
+        spawnPopups(4);
+      }
+    }
+
+    function flipUSB() {
+      if (currentQuest !== 'usb') return;
+      qState.flipped = !qState.flipped;
+      playBlip(520);
+    }
+
+    function checkDial(val) {
+      if (currentQuest !== 'lock') return;
+      qState.val = val;
+      playBlip(300 + val * 6, 'sine', 0.04);
+      if (val === qState.combo[qState.step]) {
+        qState.step++;
+        playBlip(780, 'triangle', 0.1);
+        shakeBox(5);
+        if (qState.step >= 3) finishCurrentQuest();
+      }
+    }
+
+    function spawnPopups(count) {
+      const titles = [
+        '⚠️ DOWNLOAD MORE RAM!',
+        '🏆 YOU WON A NOKIA 3310!',
+        '🍞 YOUR TOAST IS BURNING!',
+        '🔄 UPDATE ADOBE FLASH PLAYER!'
+      ];
+      for (let i = 0; i < count; i++) {
+        const ad = document.createElement('div');
+        ad.className = 'popup-ad';
+        ad.style.left = `${20 + Math.random() * (window.innerWidth - 250)}px`;
+        ad.style.top = `${70 + Math.random() * (window.innerHeight - 220)}px`;
+        ad.style.transform = `rotate(${(Math.random() - 0.5) * 8}deg)`;
+        ad.innerHTML = `<div style="font-weight:700;">${titles[i]}</div><button>✕ DISMISS</button>`;
+        ad.querySelector('button').onclick = () => {
+          ad.remove();
+          qState.closed++;
+          playBlip(540);
+          if (qState.closed >= 4) finishCurrentQuest();
+        };
+        document.body.appendChild(ad);
+      }
+    }
+
+    mCanvas.addEventListener('pointerdown', e => {
+      initAudio();
+      const rect = mCanvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      pointer = { x: mx, y: my, down: true };
+
+      if (currentQuest === 'usb') {
+        if (Math.hypot(mx - qState.plugX, my - qState.plugY) < 42) qState.dragging = true;
+      } else if (currentQuest === 'snipe') {
+        let hitAny = false;
+        qState.ghosts.forEach(g => {
+          if (g.alive && Math.hypot(mx - g.x, my - g.y) < 34) {
+            g.alive = false;
+            hitAny = true;
+            playBlip(680);
+            shakeBox(6);
+          }
+        });
+        if (!hitAny) playBlip(180, 'sawtooth', 0.05);
+        if (qState.ghosts.every(g => !g.alive)) finishCurrentQuest();
+      } else if (currentQuest === 'fire') {
+        qState.items.forEach(it => {
+          if (Math.hypot(mx - it.x, my - it.y) < 28) qState.dragItem = it;
+        });
+      } else if (currentQuest === 'trace') {
+        const startX = 55, startY = mCanvas.height / 2;
+        if (Math.hypot(mx - startX, my - startY) < 36) qState.dragging = true;
+      } else if (currentQuest === 'pipe') {
+        qState.tapes.forEach(t => {
+          if (!t.used && Math.hypot(mx - t.x, my - t.y) < 30) qState.dragTape = t;
+        });
+      }
+    });
+
+    window.addEventListener('pointermove', e => {
+      const rect = mCanvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      pointer.x = mx;
+      pointer.y = my;
+
+      if (currentQuest === 'balance') {
+        const norm = (mx / Math.max(1, mCanvas.width)) * 2 - 1;
+        qState.tilt = Math.max(-0.35, Math.min(0.35, norm * 0.35));
+      } else if (currentQuest === 'scrub' && pointer.down) {
+        qState.spongeX = mx;
+        qState.spongeY = my;
+        let allClean = true;
+        qState.spots.forEach(sp => {
+          if (!sp.clean && Math.hypot(mx - sp.x, my - sp.y) < sp.r + 18) {
+            sp.clean = true;
+            playBlip(520 + Math.random() * 200, 'sine', 0.03);
+          }
+          if (!sp.clean) allClean = false;
+        });
+        if (allClean) finishCurrentQuest();
+      } else if (currentQuest === 'magnet') {
+        qState.magX = mx;
+        qState.magY = my;
+      } else if (currentQuest === 'usb' && qState.dragging) {
+        qState.plugX = mx;
+        qState.plugY = my;
+        if (Math.hypot(qState.plugX - qState.portX, qState.plugY - qState.portY) < 36) {
+          if (!qState.rejectedOnce && !qState.flipped) {
+            qState.rejectedOnce = true;
+            qState.dragging = false;
+            qState.plugX = 95;
+            playBlip(140, 'sawtooth', 0.16);
+            shakeBox(12);
+            questMsg.textContent = '❌ UPSIDE DOWN! Hit the Flip button and try again!';
+          } else if (qState.flipped || qState.rejectedOnce) {
+            finishCurrentQuest();
+          }
+        }
+      } else if (currentQuest === 'fire' && qState.dragItem) {
+        qState.dragItem.x = mx;
+        qState.dragItem.y = my;
+      } else if (currentQuest === 'pipe' && qState.dragTape) {
+        qState.dragTape.x = mx;
+        qState.dragTape.y = my;
+      } else if (currentQuest === 'trace' && qState.dragging) {
+        const W = mCanvas.width;
+        const H = mCanvas.height;
+        const startX = 55;
+        const endX = W - 55;
+        const t = Math.max(0, Math.min(1, (mx - startX) / (endX - startX)));
+        const expectedY = H / 2 + Math.sin(t * Math.PI * 2) * 48;
+        if (Math.abs(my - expectedY) > 26) {
+          qState.dragging = false;
+          qState.progress = 0;
+          playBlip(150, 'sawtooth', 0.12);
+          shakeBox(8);
+        } else {
+          qState.progress = Math.max(qState.progress, t);
+          if (qState.progress >= 0.96) finishCurrentQuest();
+        }
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      pointer.down = false;
+      if (currentQuest === 'usb') qState.dragging = false;
+      if (currentQuest === 'trace') qState.dragging = false;
+
+      if (currentQuest === 'fire' && qState.dragItem) {
+        const it = qState.dragItem;
+        const cx = mCanvas.width / 2;
+        const cy = mCanvas.height / 2 + 15;
+        if (Math.hypot(it.x - cx, it.y - cy) < 55) {
+          if (it.type === 'log') {
+            qState.heat = Math.min(100, qState.heat + 22);
+            playBlip(620);
+            it.x = it.ox;
+            it.y = it.oy;
+            if (qState.heat >= 100) finishCurrentQuest();
+          } else {
+            qState.heat = Math.max(10, qState.heat - 25);
+            playBlip(130, 'sawtooth', 0.18);
+            shakeBox(12);
+            it.x = it.ox;
+            it.y = it.oy;
+          }
+        } else {
+          it.x = it.ox;
+          it.y = it.oy;
+        }
+        qState.dragItem = null;
+      }
+
+      if (currentQuest === 'pipe' && qState.dragTape) {
+        const t = qState.dragTape;
+        qState.leaks.forEach(lk => {
+          if (!lk.sealed && Math.hypot(t.x - lk.x, t.y - lk.y) < 34) {
+            lk.sealed = true;
+            t.used = true;
+            playBlip(660);
+          }
+        });
+        t.x = t.ox;
+        t.y = t.oy;
+        qState.dragTape = null;
+        if (qState.leaks.every(lk => lk.sealed)) finishCurrentQuest();
+      }
+    });
+
+    window.addEventListener('deviceorientation', e => {
+      if (currentQuest === 'balance' && e.gamma !== null) {
+        qState.tilt = Math.max(-0.35, Math.min(0.35, (e.gamma / 30) * 0.35));
+      }
+    });
+
+    function renderMiniGame(dt, now) {
+      const W = mCanvas.width;
+      const H = mCanvas.height;
+      mCtx.clearRect(0, 0, W, H);
+
+      if (currentQuest === 'usb') {
+        mCtx.fillStyle = '#cbd5e1';
+        mCtx.strokeStyle = '#1e293b';
+        mCtx.lineWidth = 2.5;
+        mCtx.fillRect(qState.portX - 15, qState.portY - 26, 40, 52);
+        mCtx.strokeRect(qState.portX - 15, qState.portY - 26, 40, 52);
+        mCtx.fillStyle = '#1e293b';
+        mCtx.font = 'bold 14px "Architects Daughter", cursive';
+        mCtx.textAlign = 'center';
+        mCtx.fillText('USB PORT', qState.portX + 5, qState.portY - 34);
+
+        mCtx.save();
+        mCtx.translate(qState.plugX, qState.plugY);
+        if (qState.flipped) mCtx.scale(1, -1);
+        mCtx.fillStyle = '#3b82f6';
+        mCtx.fillRect(-35, -18, 45, 36);
+        mCtx.strokeRect(-35, -18, 45, 36);
+        mCtx.fillStyle = '#e2e8f0';
+        mCtx.fillRect(10, -12, 22, 24);
+        mCtx.strokeRect(10, -12, 22, 24);
+        mCtx.fillStyle = '#1e293b';
+        mCtx.fillRect(16, -7, 10, 4);
+        mCtx.restore();
+      } else if (currentQuest === 'scrub') {
+        qState.spots.forEach(sp => {
+          if (sp.clean) return;
+          mCtx.fillStyle = '#92400e';
+          mCtx.beginPath();
+          mCtx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          mCtx.fill();
+        });
+        mCtx.fillStyle = '#facc15';
+        mCtx.strokeStyle = '#1e293b';
+        mCtx.lineWidth = 2.5;
+        mCtx.beginPath();
+        mCtx.roundRect(qState.spongeX - 24, qState.spongeY - 16, 48, 32, 8);
+        mCtx.fill();
+        mCtx.stroke();
+      } else if (currentQuest === 'balance') {
+        qState.ballV += Math.sin(qState.tilt) * 580 * dt;
+        qState.ballV *= 0.985;
+        qState.ballX += qState.ballV * dt;
+        if (Math.abs(qState.ballX) > 135) {
+          qState.ballX = Math.sign(qState.ballX) * 135;
+          qState.ballV *= -0.5;
+        }
+        if (Math.abs(qState.ballX) < 34) {
+          qState.holdTime += dt;
+          if (qState.holdTime >= 3.0) finishCurrentQuest();
+        } else {
+          qState.holdTime = Math.max(0, qState.holdTime - dt * 0.8);
+        }
+
+        mCtx.save();
+        mCtx.translate(W / 2, H / 2 + 15);
+        mCtx.rotate(qState.tilt);
+        mCtx.fillStyle = '#e2e8f0';
+        mCtx.strokeStyle = '#1e293b';
+        mCtx.lineWidth = 2.5;
+        mCtx.fillRect(-150, -8, 300, 16);
+        mCtx.strokeRect(-150, -8, 300, 16);
+        mCtx.fillStyle = '#bbf7d0';
+        mCtx.fillRect(-34, -8, 68, 16);
+        mCtx.strokeRect(-34, -8, 68, 16);
+        mCtx.fillStyle = '#ef4444';
+        mCtx.beginPath();
+        mCtx.arc(qState.ballX, -20, 12, 0, Math.PI * 2);
+        mCtx.fill();
+        mCtx.stroke();
+        mCtx.restore();
+
+        mCtx.fillStyle = '#15803d';
+        mCtx.font = 'bold 16px "Architects Daughter", cursive';
+        mCtx.textAlign = 'center';
+        mCtx.fillText(`BALANCED: ${qState.holdTime.toFixed(1)}s / 3.0s`, W / 2, 28);
+      } else if (currentQuest === 'tune') {
+        const diff = Math.abs(qState.userFreq - qState.targetFreq);
+        if (diff <= 0.25) {
+          qState.lockTimer += dt;
+          if (qState.lockTimer >= 1.1) finishCurrentQuest();
+        } else {
+          qState.lockTimer = 0;
+        }
+
+        mCtx.strokeStyle = '#3b82f6';
+        mCtx.lineWidth = 3;
+        mCtx.beginPath();
+        for (let x = 20; x < W - 20; x += 4) {
+          const y = H / 2 - 15 + Math.sin((x * 0.015) * qState.targetFreq + now * 0.004) * 34;
+          if (x === 20) mCtx.moveTo(x, y); else mCtx.lineTo(x, y);
+        }
+        mCtx.stroke();
+
+        mCtx.strokeStyle = diff <= 0.25 ? '#16a34a' : '#dc2626';
+        mCtx.lineWidth = 2.5;
+        mCtx.beginPath();
+        for (let x = 20; x < W - 20; x += 4) {
+          const y = H / 2 - 15 + Math.sin((x * 0.015) * qState.userFreq + now * 0.004) * 34;
+          if (x === 20) mCtx.moveTo(x, y); else mCtx.lineTo(x, y);
+        }
+        mCtx.stroke();
+      } else if (currentQuest === 'snipe') {
+        qState.ghosts.forEach(g => {
+          if (!g.alive) return;
+          g.x += g.vx * dt;
+          g.y += g.vy * dt;
+          if (g.x < 30 || g.x > W - 30) g.vx *= -1;
+          if (g.y < 30 || g.y > H - 30) g.vy *= -1;
+
+          mCtx.font = '28px sans-serif';
+          mCtx.textAlign = 'center';
+          mCtx.textBaseline = 'middle';
+          mCtx.fillText('👻', g.x, g.y);
+          mCtx.font = 'bold 11px monospace';
+          mCtx.fillStyle = '#dc2626';
+          mCtx.fillText('404', g.x, g.y + 20);
+        });
+      } else if (currentQuest === 'fire') {
+        qState.heat = Math.max(10, qState.heat - 7 * dt);
+        const cx = W / 2, cy = H / 2 + 15;
+        const scale = 0.5 + (qState.heat / 100) * 0.9;
+
+        mCtx.font = `${Math.round(52 * scale)}px sans-serif`;
+        mCtx.textAlign = 'center';
+        mCtx.textBaseline = 'middle';
+        mCtx.fillText('🔥', cx, cy);
+
+        mCtx.font = 'bold 15px "Architects Daughter", cursive';
+        mCtx.fillStyle = '#dc2626';
+        mCtx.fillText(`TEMP: ${Math.round(qState.heat)}° / 100°`, cx, 26);
+
+        qState.items.forEach(it => {
+          mCtx.font = '30px sans-serif';
+          mCtx.fillText(it.type === 'log' ? '🪵' : '🧊', it.x, it.y);
+        });
+      } else if (currentQuest === 'trace') {
+        const startX = 55, endX = W - 55;
+        mCtx.strokeStyle = '#94a3b8';
+        mCtx.setLineDash([8, 6]);
+        mCtx.lineWidth = 4;
+        mCtx.beginPath();
+        for (let t = 0; t <= 1; t += 0.02) {
+          const px = startX + t * (endX - startX);
+          const py = H / 2 + Math.sin(t * Math.PI * 2) * 48;
+          if (t === 0) mCtx.moveTo(px, py); else mCtx.lineTo(px, py);
+        }
+        mCtx.stroke();
+        mCtx.setLineDash([]);
+
+        mCtx.strokeStyle = '#16a34a';
+        mCtx.lineWidth = 4;
+        mCtx.beginPath();
+        for (let t = 0; t <= qState.progress; t += 0.02) {
+          const px = startX + t * (endX - startX);
+          const py = H / 2 + Math.sin(t * Math.PI * 2) * 48;
+          if (t === 0) mCtx.moveTo(px, py); else mCtx.lineTo(px, py);
+        }
+        mCtx.stroke();
+
+        const sx = startX + qState.progress * (endX - startX);
+        const sy = H / 2 + Math.sin(qState.progress * Math.PI * 2) * 48;
+        mCtx.font = '28px sans-serif';
+        mCtx.textAlign = 'center';
+        mCtx.textBaseline = 'middle';
+        mCtx.fillText('✂️', sx, sy);
+        mCtx.fillText('🏁', endX, H / 2);
+      } else if (currentQuest === 'lock') {
+        mCtx.save();
+        mCtx.translate(W / 2, H / 2 - 15);
+        mCtx.fillStyle = '#e2e8f0';
+        mCtx.strokeStyle = '#1e293b';
+        mCtx.lineWidth = 3;
+        mCtx.beginPath();
+        mCtx.arc(0, 0, 52, 0, Math.PI * 2);
+        mCtx.fill();
+        mCtx.stroke();
+
+        const angle = (qState.val / 60) * Math.PI * 2 - Math.PI / 2;
+        mCtx.strokeStyle = '#dc2626';
+        mCtx.lineWidth = 4;
+        mCtx.beginPath();
+        mCtx.moveTo(0, 0);
+        mCtx.lineTo(Math.cos(angle) * 44, Math.sin(angle) * 44);
+        mCtx.stroke();
+
+        mCtx.fillStyle = '#1e293b';
+        mCtx.font = 'bold 18px "Architects Daughter", cursive';
+        mCtx.textAlign = 'center';
+        mCtx.fillText(`${qState.val}`, 0, 6);
+        mCtx.restore();
+      } else if (currentQuest === 'pipe') {
+        mCtx.fillStyle = '#cbd5e1';
+        mCtx.strokeStyle = '#1e293b';
+        mCtx.lineWidth = 2.5;
+        mCtx.fillRect(30, 42, W - 60, 26);
+        mCtx.strokeRect(30, 42, W - 60, 26);
+
+        qState.leaks.forEach(lk => {
+          if (lk.sealed) {
+            mCtx.fillStyle = '#94a3b8';
+            mCtx.fillRect(lk.x - 18, lk.y - 14, 36, 28);
+            mCtx.strokeRect(lk.x - 18, lk.y - 14, 36, 28);
+          } else {
+            mCtx.fillStyle = '#38bdf8';
+            mCtx.beginPath();
+            mCtx.arc(lk.x, lk.y + 18 + Math.sin(now * 0.02) * 5, 7, 0, Math.PI * 2);
+            mCtx.fill();
+          }
+        });
+
+        qState.tapes.forEach(t => {
+          if (t.used) return;
+          mCtx.font = '28px sans-serif';
+          mCtx.textAlign = 'center';
+          mCtx.textBaseline = 'middle';
+          mCtx.fillText('🩹', t.x, t.y);
+        });
+      } else if (currentQuest === 'magnet') {
+        const binX = W / 2, binY = H / 2;
+        mCtx.strokeStyle = '#1d4ed8';
+        mCtx.setLineDash([5, 5]);
+        mCtx.strokeRect(binX - 32, binY - 32, 64, 64);
+        mCtx.setLineDash([]);
+
+        let allDone = true;
+        qState.bytes.forEach(b => {
+          if (b.collected) return;
+          allDone = false;
+          const dist = Math.hypot(qState.magX - b.x, qState.magY - b.y);
+          if (dist < 85) {
+            b.x += ((qState.magX - b.x) / Math.max(1, dist)) * 180 * dt;
+            b.y += ((qState.magY - b.y) / Math.max(1, dist)) * 180 * dt;
+          }
+          if (Math.hypot(b.x - binX, b.y - binY) < 34) {
+            b.collected = true;
+            playBlip(640);
+          }
+          mCtx.fillStyle = '#3b82f6';
+          mCtx.fillRect(b.x - 7, b.y - 7, 14, 14);
+        });
+
+        mCtx.font = '28px sans-serif';
+        mCtx.textAlign = 'center';
+        mCtx.textBaseline = 'middle';
+        mCtx.fillText('🧲', qState.magX, qState.magY);
+
+        if (allDone) finishCurrentQuest();
+      }
+    }
+
+    function resetGame() {
+      winScreen.style.display = 'none';
+      cleanupVisuals();
+      questQueue = shuffleArray(ALL_QUESTS);
+      completedQuests = 0;
+      questCountText.textContent = '0 / 12';
+      pct = 0.0;
+      nextStopPct = 50.0;
+      isRolling = true;
+      currentQuest = null;
+      startTime = performance.now();
+      statusTag.textContent = 'BOOTING SYSTEM...';
+      questMsg.textContent = 'Initializing critical doodles...';
+    }
+
+    let lastTime = performance.now();
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      stripeOffset = (stripeOffset + 45 * dt) % 34;
+      barFill.style.backgroundPosition = `${stripeOffset}px 0px`;
+
+      if (completedQuests < 12 || pct < 100) {
+        elapsed = (now - startTime) / 1000;
+        timerText.textContent = `${elapsed.toFixed(1)}s`;
+      }
+
+      if (isRolling) {
+        const rollSpeed = pct < 50 ? 42 : 16;
+        pct += rollSpeed * dt;
+
+        if (pct >= nextStopPct) {
+          pct = nextStopPct;
+          if (completedQuests < 12) {
+            playBlip(220, 'sawtooth', 0.14);
+            shakeBox(10);
+            startNextQuest();
+          } else {
+            pct = 100;
+            isRolling = false;
+            playFanfare();
+            document.getElementById('winSummary').textContent =
+              `You survived all 12 tactile mini-games in ${elapsed.toFixed(1)} seconds to load literally nothing!`;
+            winScreen.style.display = 'flex';
+          }
+        }
+      } else if (currentQuest) {
+        renderMiniGame(dt, now);
+      }
+
+      pctDisplay.textContent = `${pct.toFixed(1)}%`;
+      barFill.style.width = `${pct}%`;
+
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', resizeMiniCanvas);
+    resetGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
